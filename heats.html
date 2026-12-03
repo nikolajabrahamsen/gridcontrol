@@ -392,10 +392,20 @@ const GridEngine = (() => {
     if (b.type === 'last') return pts.length ? +pts[pts.length - 1] : 0;
     return p; // 'pos' = point lig placering
   }
+  // Kommentar-regler (fx "undervægt"): står et af ordene i Orbits-kommentaren, gælder reglen i stedet for placeringen
+  function kwMatch(scale, row) {
+    const c = String(row.comment || '').toLowerCase(); if (!c) return null;
+    for (const r of scale.kwRules || []) {
+      const w = String(r.words || '').split(/[,;\n]+/).map(x => x.trim().toLowerCase()).filter(Boolean).find(x => c.includes(x));
+      if (w) return { rule: r, word: w };
+    }
+    return null;
+  }
   // Returnerer {points, place, label, status, canDrop}
   function scoreRow(scale, row, ctx) {
-    if (row.status === 'OK') return { points: pointsForPos(scale, row.pos), place: row.pos, label: String(row.pos), status: 'OK', canDrop: true };
-    const rule = (scale.status || {})[row.status] || { type: 'pos', add: 0 };
+    const kw = kwMatch(scale, row);
+    if (row.status === 'OK' && !kw) return { points: pointsForPos(scale, row.pos), place: row.pos, label: String(row.pos), status: 'OK', canDrop: true };
+    const rule = kw ? kw.rule : ((scale.status || {})[row.status] || { type: 'pos', add: 0 });
     const add = +rule.add || 0;
     let points;
     switch (rule.type) {
@@ -405,7 +415,8 @@ const GridEngine = (() => {
       case 'lastClassified': points = pointsForPos(scale, ctx.lastClassified + add); break;
       default: points = pointsForPos(scale, row.order);
     }
-    return { points, place: row.order, label: row.status, status: row.status, canDrop: rule.canDrop !== false };
+    const lab = kw ? (String(kw.rule.label || '').trim() || kw.word.toUpperCase()) : row.status;
+    return { points, place: kw && row.pos != null ? row.pos : row.order, label: lab, status: lab, canDrop: rule.canDrop !== false, kw: kw ? kw.word : undefined };
   }
 
   /* ── Hoved-beregning for én løbsklasse ───────────────────────── */
@@ -529,7 +540,7 @@ const GridEngine = (() => {
         return true;
       });
       const ctx = { resultCount: rows.length, entered: s.drivers.length, lastClassified: Math.max(0, ...rows.filter(x => x.status === 'OK').map(x => x.pos)) };
-      rows.forEach(row => { map[row.no] = { ...scoreRow(scale, row, ctx), comment: row.comment, bestMs: row.bestMs }; });
+      rows.forEach(row => { map[row.no] = { ...scoreRow(scale, row, ctx), comment: row.comment, bestMs: row.bestMs }; if (map[row.no].kw) W.push(`${s.label}: #${row.no} ${D[row.no].name} – kommentaren indeholder "${map[row.no].kw}" → ${map[row.no].label} (kommentar-regel i pointskalaen).`); });
       let extra = rows.length;
       for (const no of s.drivers) if (!map[no]) {
         const elsewhere = (siblings || []).find(t => t !== s && qres[t.key] && qres[t.key].rows.some(x => x.no === no));
@@ -842,8 +853,8 @@ function viewEvent() {
   return `<h1>Løb & import</h1><div class="sub">Grundoplysninger, logoer og import af tilmeldinger og mesterskabsstilling.</div>
   <div class="card"><h3>Løbet</h3><div class="grid2" style="margin-top:12px">
     <div class="f">Løb (fra GridControls kalender – bruges som overskrift på PDF)<div style="padding:9px 0;font-weight:700">${esc(ev.name || '–')}</div></div>
-    <label class="f">Tidtagningschef<input type="text" data-bind="event.timingChief" value="${esc(ev.timingChief)}"></label>
-    <label class="f">Løbsleder<input type="text" data-bind="event.raceDirector" value="${esc(ev.raceDirector)}"></label>
+    <label class="f">Tidtagningschef <span class="small muted">(fra løbets roster – skriv kun for at overstyre)</span><input type="text" data-bind="event.timingChief" value="${esc(ev.timingChief)}" placeholder="${esc(APPINFO.rosterTiming || '')}"></label>
+    <label class="f">Løbsleder <span class="small muted">(fra løbets roster – skriv kun for at overstyre)</span><input type="text" data-bind="event.raceDirector" value="${esc(ev.raceDirector)}" placeholder="${esc(APPINFO.rosterDirector || '')}"></label>
   </div>
   <div style="margin-top:14px"><div class="small muted" style="margin-bottom:6px">Sving 1 – pole står altid på indersiden</div>
   <div class="t1">${['right', 'left'].map(d => `<label class="${ev.turn1 === d ? 'on' : ''}"><input type="radio" name="t1" data-bind="event.turn1" value="${d}" ${ev.turn1 === d ? 'checked' : ''} hidden>${turnSvg(d)}<div><b>Sving 1 til ${d === 'right' ? 'højre' : 'venstre'}</b><div class="small muted">Pole i ${d === 'right' ? 'højre' : 'venstre'} spor</div></div></label>`).join('')}</div></div>
@@ -875,6 +886,20 @@ function overviewTable() {
 }
 
 /* ── Visning: Pointskalaer ────────────────────────────── */
+function kwTable(sc, i) {
+  const rules = sc.kwRules || [];
+  const rows = rules.map((r, j) => { const p = `scales.${i}.kwRules.${j}`;
+    return `<tr><td style="min-width:220px"><input type="text" data-bind="${p}.words" value="${esc(r.words || '')}" placeholder="fx undervægt, under weight" style="width:100%"></td>
+    <td><select data-bind="${p}.type">${Object.entries(RULES).map(([v, l]) => `<option value="${v}" ${r.type === v ? 'selected' : ''}>${l}</option>`).join('')}</select></td>
+    <td>${r.type === 'fixed' ? `<input type="number" data-type="num" data-bind="${p}.value" value="${esc(r.value ?? 0)}"> point` : ['resultCount', 'entered', 'lastClassified'].includes(r.type) ? `X = <input type="number" data-type="num" data-bind="${p}.add" value="${esc(r.add ?? 0)}">` : ''}</td>
+    <td><input type="text" data-bind="${p}.label" value="${esc(r.label || '')}" placeholder="Tekst" style="width:90px"></td>
+    <td><label class="small"><input type="checkbox" data-type="bool" data-bind="${p}.canDrop" ${r.canDrop !== false ? 'checked' : ''}> må fratrækkes</label></td>
+    <td><button class="btn sm ghost" data-act="kwDel" data-arg="${i}:${j}">Fjern</button></td></tr>`; }).join('');
+  return `<h3 style="margin-top:16px">Regler for ord i kommentaren</h3>
+    <div class="small muted" style="margin:4px 0 8px">Står et af ordene (adskilt med komma) i Orbits-kommentaren, gælder reglen i stedet for placeringen – ligesom for DQ. Fx “undervægt” → antal i startopstillingen + 1.</div>
+    <table class="t"><thead><tr><th>Ord i kommentaren</th><th>Regel</th><th></th><th>Vises som</th><th>Fratræk</th><th></th></tr></thead><tbody>${rows || '<tr><td colspan="6" class="muted small">Ingen regler endnu.</td></tr>'}</tbody></table>
+    <div style="margin-top:8px"><button class="btn sm" data-act="kwAdd" data-arg="${i}">+ Tilføj regel</button></div>`;
+}
 const RULES = { pos: 'Point efter placering i resultatet', fixed: 'Fast antal point', resultCount: 'Antal i resultatfilen + X → point for den placering', entered: 'Antal i startopstillingen + X → point for den placering', lastClassified: 'Sidste klassificerede + X → point for den placering' };
 function viewScales() {
   const used = new Set(S.raceClasses.flatMap(r => [r.config.heatScaleId, r.config.prefinalScaleId]));
@@ -899,7 +924,7 @@ function viewScales() {
         <input type="text" class="scale-pts mono" data-type="list" data-bind="scales.${i}.points" value="${esc((sc.points || []).join(', '))}"></label>
       <div class="small muted" style="margin-top:4px">Eksempel: ${[1, 2, 3, 4, 5, 10, 20].map(p => `${p}. = ${E.pointsForPos(sc, p)}`).join(' · ')}</div>
       <table class="t" style="margin-top:12px"><thead><tr><th>Status</th><th>Regel</th><th></th><th>Fratræk</th></tr></thead><tbody>${['DQ', 'DNF', 'DNS'].map(st).join('')}</tbody></table>
-      <div class="small muted" style="margin-top:6px">En kører, der står i startopstillingen men mangler i Orbits-filen, behandles som DNS.</div></div>`;
+      <div class="small muted" style="margin-top:6px">En kører, der står i startopstillingen men mangler i Orbits-filen, behandles som DNS.</div>${kwTable(sc, i)}</div>`;
   }).join('')}
   <button class="btn pri" data-act="scaleNew">+ Ny pointskala</button>`;
 }
@@ -1023,10 +1048,10 @@ function sessionCard(rc, R, s, opts = {}) {
   return `<div class="card sess"><div class="hd">${s.groups ? s.groups.map(chip).join('') : ''}<h3 title="${esc(s.label)}">${esc(s.kind === 'heat' && s.groups ? 'Heat ' + s.round : s.label)}</h3>
       ${res ? '<span class="pill ok">Resultat importeret</span>' : ''}<span class="small muted">${s.drivers.length} kørere</span></div>
     ${ready ? miniGrid(R, s, opts.info) : `<div class="small muted">${esc(opts.waiting || 'Afventer')}</div>`}
-    ${ready && opts.print !== false ? `<div class="row">${printButtons('printGrid', s.key)}</div>` : ''}
+    ${ready && opts.print !== false ? `<div class="row">${printButtons('printGrid', s.key)}${pubBtn('pubGrid', s.key)}</div>` : ''}
     <div class="row">
       ${opts.importable !== false ? `<button class="btn sm ${res ? '' : 'pri'}" data-act="importRes" data-arg="${esc(s.key)}" ${ready ? '' : 'disabled'}>${res ? 'Importér igen …' : '⬆ Importér Orbits-resultat …'}</button>` : ''}
-      ${res ? `<button class="btn sm" data-act="printResult" data-arg="${esc(s.key)}">🖨 Resultat (PDF)</button><button class="btn sm ghost" data-act="toggle" data-arg="${esc(s.key)}">${open ? 'Skjul resultat' : 'Vis resultat'}</button><button class="btn sm ghost" data-act="delRes" data-arg="${esc(s.key)}" title="Slet importeret resultat">✕</button>` : ''}</div>
+      ${res ? `<button class="btn sm" data-act="printResult" data-arg="${esc(s.key)}">🖨 Resultat (PDF)</button>${pubBtn('pubResult', s.key)}<button class="btn sm ghost" data-act="toggle" data-arg="${esc(s.key)}">${open ? 'Skjul resultat' : 'Vis resultat'}</button><button class="btn sm ghost" data-act="delRes" data-arg="${esc(s.key)}" title="Slet importeret resultat">✕</button>` : ''}</div>
     ${res && open ? resultTable(rc, R, s) : ''}</div>`;
 }
 
@@ -1038,7 +1063,7 @@ function tabQual(rc, R) {
       <table class="t small"><tbody>${list}</tbody></table>
       <div class="row"><button class="btn sm" data-act="printQualList" data-arg="${esc(s.key)}">🖨 Gruppeliste (PDF)</button>
         <button class="btn sm ${res ? '' : 'pri'}" data-act="importRes" data-arg="${esc(s.key)}">${res ? 'Importér igen …' : '⬆ Importér Orbits-resultat …'}</button>
-        ${res ? `<button class="btn sm" data-act="printResult" data-arg="${esc(s.key)}">🖨 Resultat (PDF)</button><button class="btn sm ghost" data-act="delRes" data-arg="${esc(s.key)}">✕</button>` : ''}</div>
+        ${res ? `<button class="btn sm" data-act="printResult" data-arg="${esc(s.key)}">🖨 Resultat (PDF)</button>${pubBtn('pubResult', s.key)}<button class="btn sm ghost" data-act="delRes" data-arg="${esc(s.key)}">✕</button>` : ''}</div>
       ${res ? `<div class="small muted">${esc(res.file)}</div>` : ''}</div>`;
   }).join('');
   let merged = '';
@@ -1057,7 +1082,8 @@ function heatInfo(d) { return `<span class="small muted">K${d.qualPos ?? '–'}<
 function tabHeats(rc, R) {
   if (!R.qualOrder.length) return `<div class="empty-state">Importér kvalifikationen først – heatopstillingerne laves ud fra den.</div>`;
   const cards = R.heatSessions.map(s => sessionCard(rc, R, s, { info: heatInfo })).join('');
-  return `<div class="row" style="margin-bottom:12px">${printButtons('printAll', 'heat', 'Alle heats:', '')}
+  const mg = heatSheetSessions(R), merged = mg[0] && mg[0].merged;
+  return `<div class="row" style="margin-bottom:12px">${printButtons('printAll', 'heat', merged ? mg[0].label + ' (ét ark – ens startopstilling):' : 'Alle heats:', '')}${pubBtn('pubAll', 'heat', merged ? '📤 Publicér ' + mg[0].label : '📤 Publicér alle heats')}
     ${!R.qualDone ? '<span class="pill w">Kvalifikationen er ikke komplet</span>' : ''}</div>
     <div class="cards">${cards}</div>${R.heatsImported ? standingsBlock(rc, R, 'heat') : ''}`;
 }
@@ -1073,7 +1099,7 @@ function standingsBlock(rc, R, stage) {
     <td class="num"><b>${tot(d)}</b></td><td class="small muted">${tie(d) ? tieText(rc, R, d, stage) : ''}</td></tr>`).join('');
   const nm = stage === 'heat' ? 'Heat' : 'Prefinale';
   return `<h2>${stage === 'heat' ? 'Samlet heatresultat' : 'Samlet efter heats + prefinaler'} ${done ? '' : '<span class="pill w">ikke alle importeret</span>'}</h2>
-  <div class="row" style="margin-bottom:10px"><button class="btn" data-act="printPoints" data-arg="${stage}">🖨 Pointtabel (PDF)</button>
+  <div class="row" style="margin-bottom:10px"><button class="btn" data-act="printPoints" data-arg="${stage}">🖨 Pointtabel (PDF)</button>${pubBtn('pubPoints', stage)}
     <button class="btn" data-act="csv" data-arg="${stage}">⬇ ${esc(csvName(rc, stage))}</button>
     <span class="small muted">Gul = pointlighed (${R.grouped || rc.config.tiebreak !== 'lastHeat' ? 'afgjort på kvalifikationstid' : 'afgjort på sidste ' + nm.toLowerCase()})</span></div>
   <div style="overflow:auto"><table class="t"><thead><tr><th class="num">Pl.</th><th class="num">Nr.</th><th>Navn</th><th class="num">Kval</th>${head}<th class="num">Total</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`;
@@ -1094,7 +1120,7 @@ function tabPre(rc, R) {
   if (!R.heatsImported) return `<div class="empty-state">Importér heats først – prefinaleopstillingerne laves ud fra det samlede heatresultat.</div>`;
   const cards = R.preSessions.map(s => sessionCard(rc, R, s, { info: d => `<span class="small muted">${d.heatTotal}p</span>` })).join('');
   return `${R.heatsDone ? '' : '<div class="warn">Ikke alle heats er importeret endnu – opstillingerne kan ændre sig.</div>'}
-    <div class="row" style="margin-bottom:12px">${printButtons('printAll', 'pre', 'Alle prefinaler:', '')}</div>
+    <div class="row" style="margin-bottom:12px">${printButtons('printAll', 'pre', 'Alle prefinaler:', '')}${pubBtn('pubAll', 'pre', '📤 Publicér alle prefinaler')}</div>
     <div class="cards">${cards}</div>${R.preImported ? standingsBlock(rc, R, 'prefinal') : ''}`;
 }
 function tabFinal(rc, R) {
@@ -1105,14 +1131,14 @@ function tabFinal(rc, R) {
   if (imported.length) {
     const rows = finalCombinedRows(rc, R);
     combined = `<h2>Samlet finaleresultat ${imported.length < R.finalSessions.length ? '<span class="pill w">ikke alle finaler importeret</span>' : ''}</h2>
-      <div class="row" style="margin-bottom:10px"><button class="btn" data-act="printFinalAll">🖨 Samlet finaleresultat (PDF)</button>
+      <div class="row" style="margin-bottom:10px"><button class="btn" data-act="printFinalAll">🖨 Samlet finaleresultat (PDF)</button>${pubBtn('pubFinalAll', '', '📤 Publicér samlet finaleresultat')}
       <span class="small muted">${R.finalSessions.length > 1 ? 'Finale A først, derefter Finale B' + (R.finalSessions.length > 2 ? ' osv.' : '') + '.' : ''}</span></div>
       <table class="t"><thead><tr><th class="num">Samlet</th>${R.finalSessions.length > 1 ? '<th>Finale</th>' : ''}<th class="num">Pl.</th><th class="num">Nr.</th><th>Navn</th><th class="num">Bedste</th><th>Bemærkning</th></tr></thead><tbody>
       ${rows.map(x => `<tr><td class="num"><b>${x.overall}</b></td>${R.finalSessions.length > 1 ? `<td>${esc(x.s.label.replace('Finale ', ''))}</td>` : ''}<td class="num">${x.r.status === 'OK' ? x.r.pos : `<span class="pill ${x.r.status === 'DQ' ? 'e' : 'w'}">${x.r.status}</span>`}</td>
         <td class="num"><b>${esc(x.r.no)}</b></td><td>${esc(x.d.name)}</td><td class="num mono">${x.r.bestMs != null ? E.fmtTime(x.r.bestMs) : ''}</td><td class="small muted">${x.missing ? 'Ikke i Orbits-filen' : esc(x.r.comment || '')}</td></tr>`).join('')}</tbody></table>`;
   }
   return `${R.preDone ? '' : '<div class="warn">Ikke alle prefinaler er importeret endnu – opstillingerne kan ændre sig.</div>'}
-    <div class="row" style="margin-bottom:12px">${printButtons('printAll', 'final', 'Alle finaler:', '')}</div><div class="cards">${cards}</div>${combined}`;
+    <div class="row" style="margin-bottom:12px">${printButtons('printAll', 'final', 'Alle finaler:', '')}${pubBtn('pubAll', 'final', '📤 Publicér alle finaler')}</div><div class="cards">${cards}</div>${combined}`;
 }
 function finalCombinedRows(rc, R) {
   let n = 0; const out = [];
@@ -1132,7 +1158,7 @@ function sheetHead(cls, ses, meta) {
 }
 function sheetFoot() {
   const ev = S.event, now = new Date();
-  return `<div class="sh-foot"><div><div><span class="lbl">Tidtagningschef</span>${esc(ev.timingChief)}</div><div><span class="lbl">Løbsleder</span>${esc(ev.raceDirector)}</div></div>
+  return `<div class="sh-foot"><div><div><span class="lbl">Tidtagningschef</span>${esc(ev.timingChief || APPINFO.rosterTiming)}</div><div><span class="lbl">Løbsleder</span>${esc(ev.raceDirector || APPINFO.rosterDirector)}</div></div>
     <div>${ev.logoFooter ? `<img src="${ev.logoFooter}">` : ''}</div>
     <div class="r"><span class="lbl">Printet</span>${now.toLocaleDateString('da-DK')} ${now.toLocaleTimeString('da-DK', { hour: '2-digit', minute: '2-digit' })}</div></div>`;
 }
@@ -1275,11 +1301,18 @@ const splitMode = a => { const i = String(a).lastIndexOf('|'); return i < 0 ? [a
 const modeSuffix = m => m === 'down' ? '(opstilling)' : m === 'both' ? '' : '';
 // "both": hver startopstilling to gange lige efter hinanden – først set i kørselsretningen, så til opstillingen
 function gridPages(ss, rc, R, kind, mode) { return ss.flatMap(s => mode === 'both' ? [gridSheet(rc, R, s, kind, false), gridSheet(rc, R, s, kind, true)] : [gridSheet(rc, R, s, kind, mode === 'down')]); }
+// Ens startopstilling i alle heats (fx klasser uden grupper) → ét ark "Heat 1-3" til opslagstavlen
+function heatSheetSessions(R) {
+  const ss = R.heatSessions.filter(s => s.drivers.length);
+  if (ss.length > 1 && ss.every(s => s.drivers.join('|') === ss[0].drivers.join('|') && String(s.groups || '') === String(ss[0].groups || ''))) return [{ ...ss[0], label: `Heat 1-${ss.length}`, merged: true }];
+  return ss;
+}
 function printButtons(act, arg, label, cls) {
   return `<span class="pbtns">${label ? `<span class="small muted">${label}</span>` : ''}<button class="btn ${cls || 'sm'}" data-act="${act}" data-arg="${esc(arg)}|up" title="Pole øverst – set i kørselsretningen">🖨 Startgrid ↑</button><button class="btn ${cls || 'sm'}" data-act="${act}" data-arg="${esc(arg)}|down" title="Pole nederst og spejlvendt – til opstillingen, der står foran rækkerne">🖨 Opstilling ↓</button><button class="btn ${cls || 'sm'}" data-act="${act}" data-arg="${esc(arg)}|both" title="Begge versioner i én PDF">🖨 Begge</button></span>`;
 }
 function csvName(rc, stage) { return `${rc.name} - ${stage === 'heat' ? 'Merge Heat' : 'Merge Prefinale'}.csv`; }
 
+const pubBtn = (act, arg, label) => `<button class="btn sm pri" data-act="${act}" data-arg="${esc(arg)}" title="Laver en PDF og lægger den op på løbet i GridControl">${label || '📤 Publicér i GridControl'}</button>`;
 /* ── Handlinger ───────────────────────────────────────── */
 const ACT = {
   view: v => { S.ui.view = v; commit(); },
@@ -1304,8 +1337,8 @@ const ACT = {
   newEvent: () => { if (!confirm('Slet ALLE data (tilmeldinger, resultater, opsætning) og start forfra?\n\nTag evt. en backup først.')) return; const keep = { scales: S.scales, event: { ...S.event, name: '' } }; S = fresh(); S.scales = keep.scales; S.event = keep.event; commit(); },
   printGrid: arg => { const [key, mode] = splitMode(arg); const rc = curRC(), R = calc(rc); const s = [...R.heatSessions, ...R.preSessions, ...R.finalSessions].find(x => x.key === key);
     openPreview(fileTitle(S.event.name, rc.name, 'StartGrid', s.label, modeSuffix(mode)), gridPages([s], rc, R, kindOf(R, key), mode)); },
-  printAll: arg => { const [kind, mode] = splitMode(arg); const rc = curRC(), R = calc(rc); const ss = sessionsFor(R, kind).filter(s => s.drivers.length); if (!ss.length) return toast('Ingen startopstillinger endnu.', true);
-    openPreview(fileTitle(S.event.name, rc.name, 'StartGrid', kind === 'heat' ? 'Heats' : kind === 'pre' ? 'Prefinaler' : 'Finaler', modeSuffix(mode)), gridPages(ss, rc, R, kind, mode)); },
+  printAll: arg => { const [kind, mode] = splitMode(arg); const rc = curRC(), R = calc(rc); const ss = kind === 'heat' ? heatSheetSessions(R) : sessionsFor(R, kind).filter(s => s.drivers.length); if (!ss.length) return toast('Ingen startopstillinger endnu.', true);
+    openPreview(fileTitle(S.event.name, rc.name, 'StartGrid', kind === 'heat' ? (ss[0].merged ? ss[0].label : 'Heats') : kind === 'pre' ? 'Prefinaler' : 'Finaler', modeSuffix(mode)), gridPages(ss, rc, R, kind, mode)); },
   printResult: key => { const rc = curRC(), R = calc(rc); const s = [...R.qualSessions, ...R.heatSessions, ...R.preSessions, ...R.finalSessions].find(x => x.key === key);
     openPreview(fileTitle(S.event.name, rc.name, 'Resultat', s.label), resultsSheets(rc, R, `Resultat – ${s.label}`, [{ s, rows: resultRows(rc, R, s) }])); },
   printFinalAll: () => { const rc = curRC(), R = calc(rc); const rows = finalCombinedRows(rc, R);
@@ -1361,7 +1394,7 @@ const SUPABASE_URL = 'https://wqvipomhdinsglrrrzwj.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_AjE2qVy8VOeclWTS45h9Ng_7aFj8wUS';
 const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, storageKey: 'gridcontrol-auth' } });
 const TBL = 'startgrid_data';
-const APPINFO = { skipped: 0, updated: '', fetchedAt: '' };
+const APPINFO = { skipped: 0, updated: '', fetchedAt: '', rosterTiming: '', rosterDirector: '' };
 let CTX = { session: null, me: null, events: [], evId: null, canEdit: false, app: null };
 let saved = {};            // key -> stabil JSON som sidst kendt i databasen
 let saveTimer = null, pulling = false, chan = null, pollT = null, appT = null;
@@ -1466,6 +1499,9 @@ async function loadEntries() {
   if (cd) for (const [cls, v] of Object.entries(cd)) { if (cls === '_updated' || !v || !v.rows) continue; stand[cls] = {}; v.rows.forEach(x => { if (x.nr != null && x.pos != null) stand[cls][String(x.nr)] = { pl: +x.pos, name: x.name || '' }; }); }
   S.entries = entries; S.standings = stand; APPINFO.skipped = skipped; APPINFO.updated = cd && cd._updated || ''; APPINFO.fetchedAt = new Date().toLocaleTimeString('da-DK');
   S.event.name = ev.name || '';
+  const titles = A.officialRoleTitles || [], ra = ev.roleAssignments || {};
+  const pick = re => { const t = titles.filter(x => re.test(x.title || '')).sort((a, b) => a.title.length - b.title.length)[0]; const uid = t && ra[t.id]; return uid && CTX.app.users[uid] ? CTX.app.users[uid].name : ''; };
+  APPINFO.rosterDirector = pick(/løbsleder|race director/i); APPINFO.rosterTiming = pick(/tidtagning|timing/i);
 }
 function needsSync() {
   const sugg = E.suggestRaceClasses(S.entries, S.standings), cov = new Set(S.raceClasses.flatMap(r => r.members));
@@ -1514,6 +1550,66 @@ async function boot() {
   } catch (e) { console.error(e); gate('Kunne ikke indlæse fra GridControl: ' + e.message); }
 }
 ACT.refresh = () => refreshApp(true);
+ACT.kwAdd = i => { const sc = S.scales[+i]; (sc.kwRules = sc.kwRules || []).push({ id: uid(), words: '', type: 'entered', add: 1, canDrop: true }); commit(); };
+ACT.kwDel = a => { const [i, j] = String(a).split(':').map(Number); S.scales[i].kwRules.splice(j, 1); commit(); };
+
+/* ── Publicér i GridControl: PDF i browseren → løbets dokumenter ── */
+const H2C_URL = 'https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js';
+const JSPDF_URL = 'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js';
+const loadedLibs = {};
+function loadScript(url) { return loadedLibs[url] || (loadedLibs[url] = new Promise((res, rej) => { const s = document.createElement('script'); s.src = url; s.onload = res; s.onerror = () => { delete loadedLibs[url]; rej(new Error('Kunne ikke hente ' + url)); }; document.head.appendChild(s); })); }
+async function sheetsToPdf(sheets) {
+  await Promise.all([loadScript(H2C_URL), loadScript(JSPDF_URL)]);
+  if (document.fonts && document.fonts.ready) await document.fonts.ready;
+  const host = document.createElement('div'); host.style.cssText = 'position:fixed;left:-10000px;top:0;z-index:-1'; host.innerHTML = sheets.join(''); document.body.appendChild(host);
+  try {
+    const { jsPDF } = window.jspdf; let doc = null;
+    for (const el of host.querySelectorAll('.sheet')) {
+      const land = el.classList.contains('land'), W = land ? 297 : 210, H = land ? 209.5 : 296.5;
+      const canvas = await window.html2canvas(el, { scale: 3, backgroundColor: '#ffffff', useCORS: true, logging: false });
+      const img = canvas.toDataURL('image/jpeg', 0.92);
+      if (!doc) doc = new jsPDF({ unit: 'mm', format: [W, H], orientation: land ? 'landscape' : 'portrait', compress: true }); else doc.addPage([W, H], land ? 'landscape' : 'portrait');
+      doc.addImage(img, 'JPEG', 0, 0, W, H);
+    }
+    if (!doc) throw new Error('Ingen sider at lave PDF af.');
+    return doc.output('blob');
+  } finally { host.remove(); }
+}
+// item = { title, sheets, type: 'Startgrid'|'Resultat', rc }
+async function publishItems(items) {
+  if (!CTX.canEdit) return toast('Du har ikke adgang til at publicere.', true);
+  if (!items.length) return toast('Der er intet at publicere endnu.', true);
+  let n = 0;
+  try {
+    for (const it of items) {
+      toast(`Laver PDF ${n + 1}/${items.length}: ${it.title} …`);
+      const blob = await sheetsToPdf(it.sheets);
+      const path = `event-${CTX.evId}/${Date.now()}-${Math.random().toString(36).slice(2, 7)}.pdf`;
+      const up = await sb.storage.from('documents').upload(path, blob, { contentType: 'application/pdf', upsert: false });
+      if (up.error) throw new Error('Upload: ' + up.error.message);
+      const url = sb.storage.from('documents').getPublicUrl(path).data.publicUrl;
+      const members = it.rc.members.length > 1 ? it.rc.members : [it.rc.members[0]];
+      for (const cls of members) {
+        const title = it.rc.members.length > 1 ? `${it.title} (${cls})` : it.title;
+        const r = await sb.rpc('startgrid_publish_document', { p_event: String(CTX.evId), p_title: title, p_type: it.type, p_class: cls, p_url: url });
+        if (r.error) throw new Error('Dokument: ' + r.error.message + (/function|does not exist/.test(r.error.message) ? ' – kør startgrid.sql i Supabase igen.' : ''));
+      }
+      n++;
+    }
+    toast(`✅ ${n} dokument${n === 1 ? '' : 'er'} publiceret på ${S.event.name || 'løbet'}.`);
+  } catch (e) { console.error(e); toast('Publicering fejlede' + (n ? ` efter ${n} af ${items.length}` : '') + ': ' + e.message, true); }
+}
+const sessByKey = (R, key) => [...R.qualSessions, ...R.heatSessions, ...R.preSessions, ...R.finalSessions].find(x => x.key === key);
+const gridItem = (rc, R, s) => ({ rc, type: 'Startgrid', title: fileTitle(rc.name, 'Startgrid', s.label), sheets: gridPages([s], rc, R, kindOf(R, s.key), 'up') });
+ACT.pubGrid = arg => { const [key] = splitMode(arg); const rc = curRC(), R = calc(rc); publishItems([gridItem(rc, R, sessByKey(R, key))]); };
+ACT.pubAll = arg => { const [kind] = splitMode(arg); const rc = curRC(), R = calc(rc); const ss = kind === 'heat' ? heatSheetSessions(R) : sessionsFor(R, kind).filter(s => s.drivers.length);
+  publishItems(ss.map(s => ({ rc, type: 'Startgrid', title: fileTitle(rc.name, 'Startgrid', s.label), sheets: gridPages([s], rc, R, kind, 'up') }))); };
+ACT.pubResult = key => { const rc = curRC(), R = calc(rc), s = sessByKey(R, key);
+  publishItems([{ rc, type: 'Resultat', title: fileTitle(rc.name, 'Resultat', s.label), sheets: resultsSheets(rc, R, `Resultat – ${s.label}`, [{ s, rows: resultRows(rc, R, s) }]) }]); };
+ACT.pubFinalAll = () => { const rc = curRC(), R = calc(rc); const rows = finalCombinedRows(rc, R); const sections = R.finalSessions.filter(s => rc.results[s.key]).map(s => ({ s, rows: rows.filter(x => x.s === s) }));
+  publishItems([{ rc, type: 'Resultat', title: fileTitle(rc.name, 'Resultat', R.finalSessions.length > 1 ? 'Finaler samlet' : 'Finale'), sheets: resultsSheets(rc, R, R.finalSessions.length > 1 ? 'Samlet finaleresultat' : 'Resultat – Finale', sections, { overall: R.finalSessions.length > 1 }) }]); };
+ACT.pubPoints = stage => { const rc = curRC(), R = calc(rc); const p = pointsSheet(rc, R, stage);
+  publishItems([{ rc, type: 'Resultat', title: fileTitle(rc.name, 'Resultat Pointtabel', stage === 'heat' ? 'efter heats' : 'efter prefinaler'), sheets: p.sheets }]); };
 ACT.newEvent = async () => {
   if (!CTX.canEdit) return;
   if (!confirm('Slet ALLE data i dette modul for løbet (opsætning, importerede resultater, bemærkninger)? Tilmeldinger og stilling i GridControl berøres ikke.')) return;
