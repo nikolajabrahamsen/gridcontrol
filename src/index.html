@@ -6288,10 +6288,23 @@ function AdminUsers({state,dispatch}){
   const [hideManual,setHideManual]=useState(false);
   const [uTab,setUTab]=useState("all");
   const [onlyPending,setOnlyPending]=useState(false);
+  const [sortKey,setSortKey]=useState("name");
+  const [sortDir,setSortDir]=useState("asc");
+  const [emptyFirst,setEmptyFirst]=useState(true);
   const [editId,setEditId]=useState(null);
   const [editForm,setEditForm]=useState({});
   const [saved,setSaved]=useState(false);
-  const filtered=state.users.filter(u=>u.name.toLowerCase().includes(search.toLowerCase())||u.email?.toLowerCase().includes(search.toLowerCase())||(u.license||"").toLowerCase().includes(search.toLowerCase())).filter(u=>!hideCsv||u.source!=="csv-import").filter(u=>!hideManual||u.source!=="manual").slice().sort((a,b)=>(a.name||"").localeCompare(b.name||"","da"));
+  const SORT_FIELDS=[["name","Navn"],["club","Klub"],["license","Licensnummer"],["class","Klasse"],["kart","Startnummer"],["country","Land"],["dob","Fødselsdato"],["email","E-mail"],["type","Type"],["source","Kilde"]];
+  const sortVal=(u)=>{const v=sortKey==="kart"?u.kartNumber:sortKey==="type"?u.type:u[sortKey];return String(v??"").trim();};
+  const byName=(a,b)=>(a.name||"").localeCompare(b.name||"","da");
+  const sortUsers=(a,b)=>{
+    const va=sortVal(a),vb=sortVal(b),ea=!va,eb=!vb;
+    if(ea!==eb)return (ea?-1:1)*(emptyFirst?1:-1); // users with an empty value in the chosen field go first or last
+    if(ea&&eb)return byName(a,b);
+    const c=va.localeCompare(vb,"da",{numeric:true,sensitivity:"base"});
+    return (sortDir==="asc"?c:-c)||byName(a,b);
+  };
+  const filtered=state.users.filter(u=>u.name.toLowerCase().includes(search.toLowerCase())||u.email?.toLowerCase().includes(search.toLowerCase())||(u.license||"").toLowerCase().includes(search.toLowerCase())).filter(u=>!hideCsv||u.source!=="csv-import").filter(u=>!hideManual||u.source!=="manual").slice().sort(sortUsers);
 
   const openEdit=u=>{
     const guess=splitNameFallback(u.name);
@@ -6425,6 +6438,14 @@ function AdminUsers({state,dispatch}){
       <button onClick={()=>setHideCsv(v=>!v)} style={{background:hideCsv?`${C.blue}22`:C.surface2,border:`1px solid ${hideCsv?C.blue:C.border}`,borderRadius:6,padding:"6px 10px",color:hideCsv?C.blue:C.textMuted,cursor:"pointer",fontSize:12,fontFamily:"inherit",fontWeight:700}}>{hideCsv?"✓ ":""}Skjul CSV-import</button>
       <button onClick={()=>setHideManual(v=>!v)} style={{background:hideManual?`${C.purple}22`:C.surface2,border:`1px solid ${hideManual?C.purple:C.border}`,borderRadius:6,padding:"6px 10px",color:hideManual?C.purple:C.textMuted,cursor:"pointer",fontSize:12,fontFamily:"inherit",fontWeight:700}}>{hideManual?"✓ ":""}Skjul manuelt tilføjede</button>
       <span style={{color:C.textDim,fontSize:11}}>{filtered.length}/{state.users.length}</span>
+    </div>
+    <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:12,flexWrap:"wrap"}}>
+      <span style={{color:C.textMuted,fontSize:11,fontWeight:700}}>Sortér efter</span>
+      <select value={sortKey} onChange={e=>setSortKey(e.target.value)} style={{background:C.surface2,border:`1px solid ${C.border}`,borderRadius:6,padding:"6px 10px",color:C.text,fontSize:12,fontFamily:"inherit",fontWeight:700}}>
+        {SORT_FIELDS.map(([k,l])=><option key={k} value={k}>{l}</option>)}
+      </select>
+      <button onClick={()=>setSortDir(d=>d==="asc"?"desc":"asc")} style={{background:C.surface2,border:`1px solid ${C.border}`,borderRadius:6,padding:"6px 10px",color:C.text,cursor:"pointer",fontSize:12,fontFamily:"inherit",fontWeight:700}}>{sortDir==="asc"?"↑ A–Å / 0–9":"↓ Å–A / 9–0"}</button>
+      <button onClick={()=>setEmptyFirst(v=>!v)} style={{background:C.surface2,border:`1px solid ${C.border}`,borderRadius:6,padding:"6px 10px",color:C.text,cursor:"pointer",fontSize:12,fontFamily:"inherit",fontWeight:700}}>{emptyFirst?"Uden værdi: øverst":"Uden værdi: nederst"}</button>
     </div>
     {filtered.map(u=>{
       const parent=u.parentId?state.users.find(p=>p.id===u.parentId):null;

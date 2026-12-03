@@ -215,7 +215,7 @@ table.lst tr:nth-child(even) td{background:#f5f5f5}
 </head>
 <body>
 <div id="app">
-  <header class="top"><span class="logo"><b>GRID</b>CONTROL</span><span class="mod">Startopstilling &amp; point</span><a class="tag" href="index.html" style="text-decoration:none">← GridControl</a><select id="evsel" style="background:var(--surface2);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:5px 8px;font:inherit;max-width:260px"></select>
+  <header class="top"><span class="logo"><b>GRID</b>CONTROL</span><span class="mod">Startopstilling &amp; point</span><a class="tag" href="index.html" style="text-decoration:none">← GridControl</a><select id="evsel" style="background:var(--surface2);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:5px 8px;font:inherit;max-width:260px"></select><label id="notifwrap" class="small" style="display:flex;align-items:center;gap:5px;cursor:pointer" title="Sender notifikation og push til kørerne i klassen, når et dokument publiceres"><input type="checkbox" id="notifchk" checked> Notificér kørerne</label>
     <span class="ev" id="evname"></span><span class="saved" id="saved"></span><button class="theme" id="themeBtn" data-act="theme" title="Skift lyst/mørkt tema">☀</button></header>
   <nav id="nav"></nav>
   <main id="main"></main>
@@ -1469,7 +1469,7 @@ async function loadApp() {
     fetchAll('kart_registers', 'register_id'), fetchAll('champ_standings', 'series_id')]);
   if (st.error || prof.error) throw new Error((st.error || prof.error).message);
   const users = {};
-  (prof.data || []).forEach(r => users[r.id] = { id: r.id, name: r.name || '', kartNumber: r.kart_number ?? undefined, isAdmin: !!r.is_admin, isSubAdmin: !!r.is_sub_admin, type: r.type });
+  (prof.data || []).forEach(r => users[r.id] = { id: r.id, name: r.name || '', kartNumber: r.kart_number ?? undefined, isAdmin: !!r.is_admin, isSubAdmin: !!r.is_sub_admin, isOfficial: !!r.is_official, type: r.type || 'driver', cls: r.class || '', notifPrefs: r.notif_prefs || { series: [], classes: [] }, parentId: r.parent_id || null, childIds: r.child_ids || [] });
   (imp.data || []).forEach(r => users[r.id] = { id: r.id, name: r.name || '', kartNumber: r.kart_number ?? undefined });
   const regsT = {}; (kr.data || []).forEach(r => regsT[r.register_id] = r.data);
   const champ = {}; (cs.data || []).forEach(r => champ[r.series_id] = r.data);
@@ -1579,7 +1579,7 @@ async function sheetsToPdf(sheets) {
 async function publishItems(items) {
   if (!CTX.canEdit) return toast('Du har ikke adgang til at publicere.', true);
   if (!items.length) return toast('Der er intet at publicere endnu.', true);
-  let n = 0;
+  let n = 0; const warns = [];
   try {
     for (const it of items) {
       toast(`Laver PDF ${n + 1}/${items.length}: ${it.title} …`);
@@ -1593,11 +1593,40 @@ async function publishItems(items) {
         const title = it.rc.members.length > 1 ? `${it.title} (${cls})` : it.title;
         const r = await sb.rpc('startgrid_publish_document', { p_event: String(CTX.evId), p_title: title, p_type: it.type, p_class: cls, p_url: url });
         if (r.error) throw new Error('Dokument: ' + r.error.message + (/function|does not exist/.test(r.error.message) ? ' – kør startgrid.sql i Supabase igen.' : ''));
+        if ($('#notifchk') && $('#notifchk').checked) { const w = await notifyDoc(it, cls, title, url); if (w) warns.push(w); }
       }
       n++;
     }
-    toast(`✅ ${n} dokument${n === 1 ? '' : 'er'} publiceret på ${S.event.name || 'løbet'}.`);
+    toast(`✅ ${n} dokument${n === 1 ? '' : 'er'} publiceret på ${S.event.name || 'løbet'}.` + (warns.length ? ' ⚠ ' + warns[0] : ''), !!warns.length);
   } catch (e) { console.error(e); toast('Publicering fejlede' + (n ? ` efter ${n} af ${items.length}` : '') + ': ' + e.message, true); }
+}
+// Samme modtagerregler som ved manuel upload i GridControl: kørere i klassen + deres forældre + officials/admin (efter egne notifikationsvalg)
+const isRealAccountId = id => typeof id === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
+function notifRecipients(cls, seriesId) {
+  const users = Object.values(CTX.app.users), ids = new Set();
+  const passes = u => { const pr = u.notifPrefs; if (!pr) return true; const cl = pr.classes || [], se = pr.series || [];
+    if (!cl.length && !se.length) return true; if (cls && cls !== 'Alle' && cl.length && !cl.includes(cls)) return false; if (seriesId && se.length && !se.includes(seriesId)) return false; return true; };
+  users.forEach(u => {
+    if (!isRealAccountId(u.id)) return;
+    const isOff = u.isOfficial || u.type === 'official' || u.isAdmin;
+    if (!cls || cls === 'Alle') { if (passes(u)) ids.add(u.id); return; }
+    if (u.cls === cls && passes(u)) ids.add(u.id);
+    const kids = users.filter(x => (u.childIds || []).includes(x.id) || (x.parentId && x.parentId === u.id));
+    if (kids.some(c => c.cls === cls) && passes(u)) ids.add(u.id);
+    if (isOff) ids.add(u.id);
+  });
+  return [...ids];
+}
+let notifSeq = 0;
+async function notifyDoc(it, cls, title, url) {
+  const ev = evById(CTX.evId) || {}; const icon = it.type === 'Startgrid' ? '🏁' : '🏆';
+  const nTitle = `${icon} ${it.type}: ${title}`, nBody = `${it.type} er lagt op for ${cls}${ev.name ? ' · ' + ev.name : ''}.`;
+  let warn = '';
+  const ins = await sb.from('notifications').insert({ id: Date.now() + 1 + (notifSeq++ % 1000), event_id: ev.id ?? null, title: nTitle, body: nBody, target_class: cls, officials_only: false, admin_only: false, by: null, time: new Date().toLocaleString('da-DK'), doc_url: url, target_user_id: null });
+  if (ins.error) { console.error('notifications insert', ins.error); warn = 'Notifikationen kunne ikke gemmes i appen: ' + ins.error.message; }
+  try { const userIds = notifRecipients(cls, ev.seriesId); const r = await sb.functions.invoke('send-push', { body: { title: nTitle, body: nBody, url: url || '.', userIds } }); if (r && r.error) throw r.error; }
+  catch (e) { console.error('send-push', e); warn = warn || 'Push kunne ikke sendes: ' + (e.message || e); }
+  return warn;
 }
 const sessByKey = (R, key) => [...R.qualSessions, ...R.heatSessions, ...R.preSessions, ...R.finalSessions].find(x => x.key === key);
 const gridItem = (rc, R, s) => ({ rc, type: 'Startgrid', title: fileTitle(rc.name, 'Startgrid', s.label), sheets: gridPages([s], rc, R, kindOf(R, s.key), 'up') });
