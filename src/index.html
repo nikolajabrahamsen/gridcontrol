@@ -11874,5 +11874,125 @@ function App(){
 const root=ReactDOM.createRoot(document.getElementById("root"));
 root.render(<App/>);
 </script>
+<script>
+/* English fallback for admin/official texts that have no translation in T – runtime layer, active only when gc_lang=en */
+(function () {
+  var EXACT = {
+    'Gem':'Save','Vis løb':'Show races','Alle løb':'All races','KØRERE':'DRIVERS','LØB':'RACES','STRAFFE':'PENALTIES','Løb':'Race','Træning':'Practice','Træning 1':'Practice 1','Træning 2':'Practice 2','Løbsnavn':'Race name','Alle sportsgrene':'All sports','Klubløb':'Club race','Praktisk info til deltagerne – parkering, tider, mad m.m.':'Practical info for participants – parking, times, food etc.','Fjern':'Remove','Åbn':'Open','Færdig':'Done','Vægt':'Weight','(alle)':'(all)','Ingen data endnu':'No data yet','Skjul manuelt tilføjede':'Hide manually added','Ingen brugere':'No users','(ingen email)':'(no email)',
+    'Ingen aktive grader':'No active grades','Ingen grader endnu':'No grades yet','Ingen roller endnu':'No roles yet','Ingen klubber endnu':'No clubs yet','Ingen baner endnu':'No tracks yet','Ingen løbstyper endnu':'No race types yet',
+    'Ingen reglementer endnu':'No regulations yet','Ingen årsager oprettet endnu':'No reasons created yet','Ingen officials endnu':'No officials yet','Ingen matcher søgningen':'No matches','Ingen matcher søgningen.':'No matches.','Ingen løb matcher':'No races match',
+    'Ingen kørere tilføjet endnu.':'No drivers added yet.','Ingen reglementer uploadet endnu.':'No regulations uploaded yet.','Ingen spørgsmål endnu — tilføj det første ovenfor.':'No questions yet — add the first one above.',
+    'Tilbage til login':'Back to login','Fortsæt til GridControl':'Continue to GridControl','Adgangskode ændret!':'Password changed!','VÆLG NY ADGANGSKODE':'CHOOSE NEW PASSWORD','Fejl – prøv igen':'Error – try again',
+    '+ Tilføj':'+ Add','+ Nyt løb':'+ New race','+ Tilføj grad':'+ Add grade','+ Tilføj spørgsmål':'+ Add question','+ Ny årsag':'+ New reason','← Tilbage til løb':'← Back to races','Gem ændringer':'Save changes',
+    '👁 Vis ID-kort':'👁 Show ID card','⏳ Ikke tjekket':'⏳ Not checked','Åbn PDF ↗':'Open PDF ↗','↻ Genindlæs fra serie':'↻ Reload from series','📋 Åbn nuværende PDF':'📋 Open current PDF',
+    '💵 Betaling på banen':'💵 Payment at the track','💵 På banen':'💵 At the track','🗑 Slet bruger permanent':'🗑 Delete user permanently','Administrér løb':'Manage races','Besked til alle officials':'Message to all officials',
+    '📣 SEND TIL ALLE OFFICIALS':'📣 SEND TO ALL OFFICIALS','✅ Sendt til alle officials!':'✅ Sent to all officials!','Kun officials':'Officials only','✓ KUN OFFICIALS':'✓ OFFICIALS ONLY','🔔 Må sende notifikationer':'🔔 May send notifications',
+    '✓ Fuld admin – har adgang til alle løb':'✓ Full admin – has access to all races','Løb (valgfrit)':'Race (optional)','Vises som:':'Shown as:','LOGO TIL OFFICIALKORT':'LOGO FOR OFFICIAL CARDS','TILFØJ OFFICIAL-GRAD':'ADD OFFICIAL GRADE','Fornyes (år)':'Renews (years)','TILFØJ ROLLE':'ADD ROLE',
+    'Bane længde (valgfri)':'Track length (optional)','Teknisk kontrol-PDF\'er':'Tech control PDFs','Tillægsregler-PDF\'er':'Supplementary regulations PDFs','Teknisk kontrol PDF\'er':'Tech control PDFs','Kategori (vælg en eller flere)':'Category (choose one or more)','· (ingen fil)':'· (no file)',
+    'Standard-årsag (bruges hvis official ikke selv skriver en bemærkning)':'Default reason (used if the official does not write a remark)','Type – Øvrige sessioner':'Type – Other sessions','Fjern import':'Remove import','Midtjylland (Øst)':'Central Jutland (East)',
+    'Velkommen til demoen!':'Welcome to the demo!','Prøv GridControl – uden login':'Try GridControl – without login','Sportsgrene (tom = alle)':'Sports (empty = all)','SESSIONER FOR DETTE LØB':'SESSIONS FOR THIS RACE','SESSIONER FOR DENNE SERIE':'SESSIONS FOR THIS SERIES',
+    'LANDSDEL (baseret på postnummer, vejledende)':'REGION (based on postcode, indicative)','LØBETS ROSTER – HVEM ARBEJDER PÅ LØBET':'RACE ROSTER – WHO WORKS THE RACE','ADGANG PR. STATION PR. LØB (max 3 hver)':'ACCESS PER STATION PER RACE (max 3 each)',
+    '🙋 Officials der har meldt sig til dette løb':'🙋 Officials who have signed up for this race','Spørgsmål (dansk)':'Question (Danish)','VÆLG GRUPPER DER KØRER NU':'SELECT GROUPS RUNNING NOW','⚖️ INDRAPPORTER UNDERVÆGT & SEND KLAR-SIGNAL':'⚖️ REPORT UNDERWEIGHT & SEND READY SIGNAL',
+    'Hvad er der galt?':'What is wrong?','Klar-signal sendt til tidtagning!':'Ready signal sent to timing!','Teknisk kontrol – ikke godkendt':'Tech control – not approved','Undervægt (placeres sidst)':'Underweight (placed last)','fx Teknisk kontrol – ikke godkendt':'e.g. Tech control – not approved','fx Undervægt (placeres sidst)':'e.g. Underweight (placed last)',
+    'fx Klubløb, Afdeling, Træning':'e.g. Club race, Round, Practice','Ingen klasser oprettet endnu – opret dem under Klasser.':'No classes created yet – create them under Classes.','Opret en serie først.':'Create a series first.','Opret først grader under fanen Official-grader.':'Create grades first under the Official grades tab.',
+    'Hvorfor skal jeg udfylde både for- og efternavn?':'Why do I have to enter both first and last name?'
+  };
+  var PHRASE = [
+    ['Adgangskoden skal være mindst 10 tegn med tal, mindst 2 bogstaver (heraf ét stort) og ét specialtegn','The password must be at least 10 characters with a digit, at least 2 letters (one uppercase) and one special character'],
+    ['Midlertidig adgangskode skal være mindst 10 tegn med tal, mindst 2 bogstaver (heraf ét stort) og ét specialtegn','The temporary password must be at least 10 characters with a digit, at least 2 letters (one uppercase) and one special character'],
+    ['Min. 10 tegn, mindst 1 tal, mindst 2 bogstaver (1 stort) og 1 specialtegn','Min. 10 characters, at least 1 digit, at least 2 letters (1 uppercase) and 1 special character'],
+    ['Du er nu logget ind med din nye adgangskode.','You are now logged in with your new password.'],['Skriv en ny adgangskode til din konto.','Enter a new password for your account.'],
+    ['Kunne ikke oprette bruger – prøv igen','Could not create user – try again'],['Kunne ikke oprette login – prøv igen','Could not create login – try again'],
+    ['✓ Fornyet til næste sæson – bevares ved frigivelsen','✓ Renewed for next season – kept on release'],['Dette nummer er reserveret og kan ikke vælges.','This number is reserved and cannot be chosen.'],
+    ['barnets@email.dk – kræves for frigivelse','child@email.com – required for release'],
+    ['Barnet får sin egen konto med e-mailen nedenfor. Du sætter en midlertidig adgangskode, som barnet logger ind med og selv bør skifte bagefter. Dette kan ikke fortrydes.','The child gets their own account with the email below. You set a temporary password, which the child logs in with and should change afterwards. This cannot be undone.'],
+    ['Push-serveren er ikke sat op endnu (mangler VAPID-nøgle).','The push server is not set up yet (missing VAPID key).'],['Vælg de sportsgrene du vil se. Løb, serier og klasser fra de andre skjules.','Choose the sports you want to see. Races, series and classes from the others are hidden.'],
+    ['Sletning kunne ikke gennemføres automatisk, men din anmodning er registreret. Skriv til','Deletion could not be completed automatically, but your request has been registered. Write to'],[', så sletter vi den hurtigst muligt.',' and we will delete it as soon as possible.'],
+    ['Slet dette FAQ-spørgsmål?','Delete this FAQ question?'],['Kun udfyldt på ét sprog? Det er fint — den anden sprogversion viser bare den samme tekst indtil du oversætter den.','Only filled in for one language? That is fine — the other language version simply shows the same text until you translate it.'],
+    ['Kunne ikke hente PDF-læseren (ingen forbindelse?)','Could not load the PDF reader (no connection?)'],['PDF\'en indeholder næsten ingen tekst (måske scannet som billede) – kan ikke indekseres.','The PDF contains almost no text (maybe scanned as an image) – cannot be indexed.'],
+    ['(er regulation_ai.sql kørt?)','(has regulation_ai.sql been run?)'],['⚠️ Preview – kræver MyLaps Orbit 5 API-forbindelse i produktion.','⚠️ Preview – requires a MyLaps Orbits 5 API connection in production.'],
+    ['Vælg de grupper der kører i dette heat (fx A+B)','Select the groups running in this heat (e.g. A+B)'],
+    ['Hvis en klasse ikke har nået det reducerede antal senest på denne dato, sænkes klassens maks automatisk til det tal (i stedet for maks kørere pr. klasse ovenfor).','If a class has not reached the reduced number by this date, the class max is automatically lowered to that number (instead of max drivers per class above).'],
+    ['Serien er ændret – klasserne er sat til dem, der hører til den nye serie. Tjek klasserne nedenfor, før du gemmer.','The series has changed – the classes have been set to those belonging to the new series. Check the classes below before saving.'],
+    ['Ukendt klasse – findes ikke under Admin → Klasser. Klik for at fjerne.','Unknown class – does not exist under Admin → Classes. Click to remove.'],['· Maks pr. klasse:','· Max per class:'],
+    ['Kører og Team Chef er grundtypen. Official og admin er ekstra roller, man kan have oveni.','Driver and Team chief are the base types. Official and admin are extra roles you can have on top.'],
+    ['Giv tilladelse til at deltage i klasse på trods af alderskrav','Allow participation in a class despite age requirements'],
+    ['Sletter brugeren permanent, inkl. login. Kan ikke fortrydes. Tilmeldinger og evt. børn knyttet til brugeren berøres ikke automatisk.','Deletes the user permanently, including login. Cannot be undone. Registrations and any children linked to the user are not affected automatically.'],
+    ['Søg på navn, e-mail eller licens/ID-nummer...','Search by name, email or license/ID number...'],['· forældremyndighed bekræftet','· parental responsibility confirmed'],
+    ['Ingen roller oprettet endnu. Opret roller under Opsætning → Official-roller.','No roles created yet. Create roles under Setup → Official roles.'],['Ingen officials har den krævede grad endnu.','No officials have the required grade yet.'],
+    ['Ingen officials på løbets roster endnu — tilføj dem i rosteret ovenfor.','No officials on the race roster yet — add them in the roster above.'],
+    ['Kun officials på løbets roster (ovenfor) kan vælges her. Vælger du ingen for en station, kan alle på rosteret indberette til den station (som før).','Only officials on the race roster (above) can be chosen here. If you choose none for a station, everyone on the roster can report to that station (as before).'],
+    ['Søg på navn, ID/licens eller official-grad...','Search by name, ID/license or official grade...'],['Søg blandt alle official-profiler — navn, ID/licens eller official-grad...','Search all official profiles — name, ID/license or official grade...'],
+    ['Official kan sende notifikationer til kørere','Official can send notifications to drivers'],['Giver fuld adgang til admin-panelet','Gives full access to the admin panel'],
+    ['Bemærk: importerede test-brugere har ikke login og kan ikke bruge admin.','Note: imported test users have no login and cannot use admin.'],['Adgang til admin – men kun for valgte serier','Access to admin – but only for selected series'],
+    ['Serier denne person må administrere','Series this person may manage'],['⚠️ Denne bruger er fuld admin og ser alt uanset serie-valg. Slå "Admin" fra for at begrænse til serier.','⚠️ This user is a full admin and sees everything regardless of series choice. Turn off "Admin" to restrict to series.'],
+    ['Søg løb – navn eller dato...','Search races – name or date...'],['Sendes til alle med official-rollen – fx hvis du mangler hjælpere til et løb','Sent to everyone with the official role – e.g. if you need helpers for a race'],
+    ['Vises øverst på alle officialkort. Uden logo bruges GridControl-logoet.','Shown at the top of all official cards. Without a logo the GridControl logo is used.'],
+    ['Grad og antal år graden fornyes for, når knappen "Forny" bruges på en official.','Grade and the number of years it is renewed for when the "Renew" button is used on an official.'],
+    ['Klubber vises som dropdown ved tilmelding, så de altid staves ens.','Clubs are shown as a dropdown on registration so they are always spelled the same.'],['Klik på billedet for at tilføje et logo (valgfrit)','Click the image to add a logo (optional)'],
+    ['Baner kan vælges i en dropdown når du opretter et løb, så Sted og Baneadresse udfyldes automatisk.','Tracks can be chosen in a dropdown when you create a race, so Place and Track address are filled in automatically.'],
+    ['Klik på billedet for at tilføje et logo/billede (valgfrit)','Click the image to add a logo/image (optional)'],
+    ['Supabase deler ikke din plans lagergrænse via API\'et – angiv den selv her, så du kan se hvor meget der er tilbage (Free = 1 GB, Pro inkluderer 100 GB).','Supabase does not share your plan\'s storage limit via the API – enter it yourself here so you can see how much is left (Free = 1 GB, Pro includes 100 GB).'],
+    ['Tryk "Opdater" for at beregne det aktuelle forbrug','Press "Refresh" to calculate current usage'],['Scanner lager – kan tage lidt tid ved mange filer...','Scanning storage – may take a while with many files...'],
+    ['Kunne ikke hente PDF\'en (','Could not fetch the PDF ('],['⚠️ Uploadet, men ikke indekseret til AI-søgning:','⚠️ Uploaded, but not indexed for AI search:'],
+    ['Kategorier bruges til at afgrænse AI-søgningen, fx "Teknisk", "Sportslig", "Rotax", "Klubreglement".','Categories are used to narrow the AI search, e.g. "Technical", "Sporting", "Rotax", "Club regulations".'],
+    ['Fx: Træning 1, Kvalifikation, Kval A, Kval B, Heat 1, Heat 2, Prefinale A, Finale A. Rækkefølgen her bruges i dropdowns.','E.g.: Practice 1, Qualifying, Qual A, Qual B, Heat 1, Heat 2, Prefinal A, Final A. The order here is used in dropdowns.'],
+    ['Tekster og fejltyper gemmes pr. sportsgren. Er et felt tomt for en sportsgren, bruges standardteksten.','Texts and fault types are stored per sport. If a field is empty for a sport, the default text is used.'],
+    ['Op til 3 fejltyper – vises som dropdown for officials, når de markerer en kører som "Fejl". Tomme felter springes over.','Up to 3 fault types – shown as a dropdown for officials when they mark a driver as "Fault". Empty fields are skipped.'],
+    ['Typen sættes automatisk ud fra sessionen (kvalifikation eller ej) – her styres kun teksten.','The type is set automatically from the session (qualifying or not) – only the text is controlled here.'],
+    ['Kunne ikke finde kolonnerne \'Navn\' og \'Klasse\' – er det en DASU-deltagerliste?','Could not find the columns \'Navn\' and \'Klasse\' – is this a DASU participant list?'],
+    ['Fjern fluebenet for rækker der IKKE skal importeres (fx forældre/teamchefer der er kommet med fra DASU-udtrækket). Start #, navn og klasse kan rettes direkte i tabellen.','Untick rows that should NOT be imported (e.g. parents/team chiefs included from the DASU extract). Start #, name and class can be edited directly in the table.'],
+    ['Fjerner både tilmeldinger og de kørerprofiler der blev oprettet ved importen.','Removes both registrations and the driver profiles that were created by the import.'],
+    ['Tip: luk appen på alle andre enheder/faner før du gør dette og importerer på ny – ellers kan en gammel fane med de forældede data i hukommelsen utilsigtet gemme dem tilbage.','Tip: close the app on all other devices/tabs before doing this and importing again – otherwise an old tab with the outdated data in memory may accidentally save it back.'],
+    ['Alt her er fiktive data, og intet gemmes. Vælg hvem du vil prøve appen som – du kan skifte når som helst.','Everything here is fictional data and nothing is saved. Choose who you want to try the app as – you can switch at any time.'],
+    ['Dette er et demoløb med fiktive data.','This is a demo race with fictional data.'],['Fiktive data – intet gemmes','Fictional data – nothing is saved'],['PRØV EN DEMO (fiktive data, uden login)','TRY A DEMO (fictional data, no login)'],
+    ['Skjul CSV-import','Hide CSV import'],['Søg på navn, e-mail eller licens','Search by name, email or license'],['registrerede','registered'],['oprettede','created'],
+    ['ACCEPTERET','ACCEPTED'],['GAMMEL VERSION','OLD VERSION'],['IKKE ACCEPTERET','NOT ACCEPTED'],['TEAM CHEF','TEAM CHIEF'],['(ingen email)','(no email)'],['Har anmodet om sletning','Has requested deletion'],
+    ['tilmeldte fordelt på','registered, spread over'],['afholdte løb','races held'],['Løbs-status','Race status'],['+ Upload logo (PNG/JPG)','+ Upload logo (PNG/JPG)']
+  ];
+  var X = {}; for (var k in EXACT) X[k] = EXACT[k];
+  PHRASE.sort(function (a, b) { return b[0].length - a[0].length; });
+  function on() { try { return localStorage.getItem('gc_lang') === 'en'; } catch (e) { return false; } }
+  function tx(s) {
+    if (!s || !/[A-Za-zÆØÅæøå]/.test(s)) return s;
+    var lead = s.match(/^\s*/)[0], trail = s.match(/\s*$/)[0], c = s.trim();
+    if (Object.prototype.hasOwnProperty.call(X, c)) return lead + X[c] + trail;
+    var o = c;
+    for (var j = 0; j < PHRASE.length; j++) if (o.indexOf(PHRASE[j][0]) > -1) o = o.split(PHRASE[j][0]).join(PHRASE[j][1]);
+    return o === c ? s : lead + o + trail;
+  }
+  var orig = new Map(), active = false, busy = false;
+  function setT(n, v) { if (!orig.has(n)) orig.set(n, [n.nodeValue]); n.nodeValue = v; }
+  function walk(n) {
+    if (n.nodeType === 3) { var p = n.parentNode; if (p && /^(SCRIPT|STYLE|TEXTAREA)$/.test(p.tagName)) return; var v = tx(n.nodeValue); if (v !== n.nodeValue) setT(n, v); return; }
+    if (n.nodeType !== 1 || /^(SCRIPT|STYLE)$/.test(n.tagName)) return;
+    ['placeholder', 'title'].forEach(function (a) { if (n.hasAttribute(a)) { var o = n.getAttribute(a), v = tx(o); if (v !== o) { if (!orig.has(n + a)) {} n.setAttribute(a, v); (n.__gcA = n.__gcA || {})[a] = o; orig.set(n, orig.get(n) || []); } } });
+    for (var c = n.firstChild; c; c = c.nextSibling) walk(c);
+  }
+  function restore() {
+    orig.forEach(function (v, n) { if (!n.isConnected) return; if (n.nodeType === 3) n.nodeValue = v[0]; else if (n.__gcA) { for (var a in n.__gcA) n.setAttribute(a, n.__gcA[a]); n.__gcA = null; } });
+    orig.clear();
+  }
+  var root = null, mo = new MutationObserver(function (ms) {
+    if (busy) return; busy = true;
+    try {
+      if (on()) ms.forEach(function (m) { if (m.type === 'characterData' || m.type === 'attributes') walk(m.target); else m.addedNodes.forEach(walk); });
+      mo.takeRecords();
+    } catch (e) {} finally { busy = false; }
+  });
+  function sync() {
+    if (busy) return; busy = true;
+    try { if (on()) walk(root); else if (orig.size) restore(); mo.takeRecords(); } catch (e) {} finally { busy = false; }
+  }
+  function start() {
+    root = document.body;
+    mo.observe(root, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['placeholder', 'title'] });
+    sync(); setInterval(sync, 700);
+  }
+  if (document.body) start(); else document.addEventListener('DOMContentLoaded', start);
+  ['confirm', 'alert'].forEach(function (k) { var f = window[k]; window[k] = function (m) { return f.call(window, on() ? tx(String(m)) : m); }; });
+})();
+</script>
+
 </body>
 </html>
