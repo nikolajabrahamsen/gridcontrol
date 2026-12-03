@@ -669,9 +669,9 @@ function kartOwner(reg,cls,num){return reg?.numbers?.[kartPoolKey(reg,cls)]?.[nu
 // ev.sportId. Anything without a sport is karting, so all existing data stays exactly as it was.
 // frontFairing / scanning = whether the "front fairing" (næse) station / equipment scanning (scan.html) exist for the sport.
 const SPORTS=[
-  {id:"karting",name:"Karting",icon:"🏎️",frontFairing:true,scanning:true},
-  {id:"offroad",name:"Offroad Banesport",icon:"🚙",frontFairing:false,scanning:false},
-  {id:"asfalt",name:"Banesport Asfalt",icon:"🏁",frontFairing:false,scanning:false},
+  {id:"karting",name:"Karting",icon:"🏎️",frontFairing:true,scanning:true,startgrid:true},
+  {id:"offroad",name:"Offroad Banesport",icon:"🚙",frontFairing:false,scanning:false,startgrid:false},
+  {id:"asfalt",name:"Banesport Asfalt",icon:"🏁",frontFairing:false,scanning:false,startgrid:false},
 ];
 const DEFAULT_SPORT="karting";
 function sportById(id){return SPORTS.find(x=>x.id===id)||SPORTS[0];}
@@ -5204,7 +5204,9 @@ function UserApp({state:fullState,dispatch}){
   // Technical control PDFs: only admin, sub-admin, or an official assigned to technical control on at least one event
   const canSeeTechPdfs=!!(u?.isAdmin||u?.isSubAdmin||u?.type==="admin"||(state.events||[]).some(ev=>(ev.techOfficials||[]).includes(u?.id)));
   // Startopstilling & point (heats.html): admin/sub-admin, or an official given the "Beregning" role on at least one race
-  const canSeeGrid=!!(u?.isAdmin||u?.isSubAdmin||u?.type==="admin"||(state.events||[]).some(ev=>(ev.gridOfficials||[]).includes(u?.id)));
+  // Karting only for now – the other sports get their own start grid module later (SPORTS[].startgrid)
+  const gridEvents=(state.events||[]).filter(ev=>sportById(sportOfEvent(state,ev)).startgrid);
+  const canSeeGrid=!!((u?.isAdmin||u?.isSubAdmin||u?.type==="admin")&&((state.events||[]).length===0||gridEvents.length>0)||gridEvents.some(ev=>(ev.gridOfficials||[]).includes(u?.id)));
   const scanEvents=(state.events||[]).filter(ev=>sportById(sportOfEvent(state,ev)).scanning); // scanning only exists in karting
   const canSeeScanning=!!((u?.isAdmin||u?.isSubAdmin||u?.type==="admin")&&((state.events||[]).length===0||scanEvents.length>0)||scanEvents.some(ev=>(ev.scanningOfficials||[]).includes(u?.id)));
 
@@ -5250,7 +5252,7 @@ function UserApp({state:fullState,dispatch}){
       ...(canSeeScanning&&stationOk("scanningOfficials")&&(!_selRace||sportById(sportOfEvent(state,_selRace)).scanning)?[{id:"scanning",icon:"📷",label:"Udstyrsscanning",group:"official",href:"scan.html"}]:[]),
       ...(stationOk("techOfficials")?[{id:"tech",icon:"🔩",label:t.colName==="Navn"?"Teknisk kontrol":"Tech control",group:"official"}]:[]),
       {divider:true,group:"official"},
-      ...(canSeeGrid?[{id:"startgrid",icon:"🧮",label:"Startopstilling & point",group:"official",href:"heats.html"}]:[]),
+      ...(canSeeGrid&&(!_selRace||sportById(sportOfEvent(state,_selRace)).startgrid)?[{id:"startgrid",icon:"🧮",label:"Startopstilling & point",group:"official",href:"heats.html"}]:[]),
       ...(stationOk("licenseOfficials")?[{id:"licensecheck",icon:"🪪",label:t.navLicenseCheck,group:"official"}]:[]),
       {id:"driverlist",icon:"👥",label:t.navDriverList,group:"official"},
       ...(canSeeTechPdfs?[{id:"techpdfs",icon:"📄",label:"Teknisk kontrol PDF'er",group:"official"}]:[]),
@@ -6611,7 +6613,7 @@ function AdminEventRoleAssign({state,dispatch,seriesScope}){
     {roleCard("reportingOfficials","Indrapportering","🔍",C.purple)}
     {(!ev||sportById(sportOfEvent(state,ev)).scanning)&&roleCard("scanningOfficials","Udstyrsscanning","📷",C.cyan)}
     {roleCard("licenseOfficials","Licens kontrol","🪪",C.green)}
-    {roleCard("gridOfficials","Beregning (startopstilling & point)","🧮",C.orange)}
+    {(!ev||sportById(sportOfEvent(state,ev)).startgrid)&&roleCard("gridOfficials","Beregning (startopstilling & point)","🧮",C.orange)}
   </Card>;
 }
 
@@ -10717,7 +10719,7 @@ function AdminApp({state:fullState,dispatch}){
     {id:"techpdfs",icon:"📄",label:t.navTechPdfs},
     {id:"racereport",icon:"🧾",label:t.navRaceReport},
     ...((activeSports.length===0||activeSports.some(id=>sportById(id).scanning))?[{id:"scanning",icon:"📷",label:"Udstyrsscanning",href:"scan.html"}]:[]),
-    {id:"startgrid",icon:"🧮",label:"Startopstilling & point",href:"heats.html"},
+    ...((activeSports.length===0||activeSports.some(id=>sportById(id).startgrid))?[{id:"startgrid",icon:"🧮",label:"Startopstilling & point",href:"heats.html"}]:[]),
     {divider:true},
     {id:"setup",icon:"⚙️",label:t.navSetupAdmin},
     {divider:true},

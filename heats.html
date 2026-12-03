@@ -135,8 +135,10 @@ table.t td.dim{color:var(--dim)}
 
 .sheet{width:210mm;height:296.5mm;background:#fff;color:#111;position:relative;overflow:hidden;font-family:'Barlow',Arial,"Helvetica Neue",Helvetica,sans-serif;padding:9mm 10mm 0;display:flex;flex-direction:column}
 .sheet.land{width:297mm;height:209.5mm}
-.sheet .sh-head{display:grid;grid-template-columns:42mm 1fr 42mm;align-items:center;gap:4mm;height:20mm}
-.sheet .sh-head img{max-height:18mm;max-width:42mm;object-fit:contain}
+.sheet .sh-head{display:grid;grid-template-columns:42mm 1fr 42mm;align-items:center;gap:4mm;height:22mm}
+.sheet .sh-titlebox{text-align:center;min-width:0}
+.sheet .sh-sub{text-align:center;font-size:11pt;font-weight:600;color:#4b5563;margin-top:1.2mm;letter-spacing:.4px}
+.sheet .sh-head img{max-height:20mm;max-width:42mm;object-fit:contain}
 .sheet .sh-head .r{text-align:right}
 .sheet .sh-title{text-align:center;font-size:25pt;font-weight:900;font-family:'Barlow Condensed','Barlow',Arial,sans-serif;text-transform:uppercase;letter-spacing:.3px;line-height:1}
 .sheet .sh-band{display:flex;align-items:stretch;margin-top:3mm;border-radius:2mm;overflow:hidden;background:#111;color:#fff}
@@ -1151,9 +1153,10 @@ function tabPoints(rc, R) {
 }
 
 /* ── Print / PDF ──────────────────────────────────────── */
+function titleSize(n) { const l = (n || '').length; return l <= 14 ? 38 : l <= 20 ? 32 : l <= 28 ? 26 : 21; }
 function sheetHead(cls, ses, meta) {
   const ev = S.event;
-  return `<div class="sh-head"><div>${ev.logoLeft ? `<img src="${ev.logoLeft}">` : ''}</div><div class="sh-title">${esc(ev.name || 'Startopstilling')}</div><div class="r">${ev.logoRight ? `<img src="${ev.logoRight}">` : ''}</div></div>
+  return `<div class="sh-head"><div>${ev.logoLeft ? `<img src="${ev.logoLeft}">` : ''}</div><div class="sh-titlebox"><div class="sh-title" style="font-size:${titleSize(ev.name)}pt">${esc(ev.name || 'Startopstilling')}</div>${(ev.evDate || ev.evPlace) ? `<div class="sh-sub">${esc([ev.evDate, ev.evPlace].filter(Boolean).join('  ·  '))}</div>` : ''}</div><div class="r">${ev.logoRight ? `<img src="${ev.logoRight}">` : ''}</div></div>
     <div class="sh-band"><div class="cls">${esc(cls)}</div><div class="ses">${esc(ses)}</div>${meta ? `<div class="meta">${meta}</div>` : ''}</div>`;
 }
 function sheetFoot() {
@@ -1498,7 +1501,7 @@ async function loadEntries() {
   const stand = {}; const cd = series ? CTX.app.champ[series.id] : null;
   if (cd) for (const [cls, v] of Object.entries(cd)) { if (cls === '_updated' || !v || !v.rows) continue; stand[cls] = {}; v.rows.forEach(x => { if (x.nr != null && x.pos != null) stand[cls][String(x.nr)] = { pl: +x.pos, name: x.name || '' }; }); }
   S.entries = entries; S.standings = stand; APPINFO.skipped = skipped; APPINFO.updated = cd && cd._updated || ''; APPINFO.fetchedAt = new Date().toLocaleTimeString('da-DK');
-  S.event.name = ev.name || '';
+  S.event.name = ev.name || ''; S.event.evDate = ev.date ? (ev.endDate && ev.endDate !== ev.date ? ev.date + ' – ' + ev.endDate : ev.date) : ''; S.event.evPlace = ev.location || '';
   const titles = A.officialRoleTitles || [], ra = ev.roleAssignments || {};
   const pick = re => { const t = titles.filter(x => re.test(x.title || '')).sort((a, b) => a.title.length - b.title.length)[0]; const uid = t && ra[t.id]; return uid && CTX.app.users[uid] ? CTX.app.users[uid].name : ''; };
   APPINFO.rosterDirector = pick(/løbsleder|race director/i); APPINFO.rosterTiming = pick(/tidtagning|timing/i);
@@ -1538,9 +1541,11 @@ async function boot() {
     await loadApp();
     const p = CTX.app.users[session.user.id];
     CTX.me = { id: session.user.id, isAdmin: !!(p && (p.isAdmin || p.type === 'admin')), isSubAdmin: !!(p && p.isSubAdmin) };
-    const all = CTX.app.data.events || [];
+    // Karting only for now – other sports get their own module later
+    const evSport = e => { const ser = (CTX.app.data.raceSeries || []).find(x => x.id === e.seriesId); return (ser ? ser.sportId : e.sportId) || 'karting'; };
+    const all = (CTX.app.data.events || []).filter(e => evSport(e) === 'karting');
     CTX.events = CTX.me.isAdmin || CTX.me.isSubAdmin ? all : all.filter(e => (e.gridOfficials || []).includes(CTX.me.id));
-    if (!CTX.events.length) { gate('', '<div style="font-size:18px;font-weight:700;margin-bottom:10px">Ingen adgang</div><div class="muted" style="margin-bottom:14px">Du er ikke tildelt rollen “Beregning” på nogen løb. Bed en admin om at tildele den under Officials.</div><a class="btn pri" href="index.html" style="text-decoration:none">← GridControl</a>'); return; }
+    if (!CTX.events.length) { gate('', '<div style="font-size:18px;font-weight:700;margin-bottom:10px">Ingen adgang</div><div class="muted" style="margin-bottom:14px">Du er ikke tildelt rollen “Beregning” på nogen løb (Startopstilling findes foreløbig kun til karting). Bed en admin om at tildele den under Officials.</div><a class="btn pri" href="index.html" style="text-decoration:none">← GridControl</a>'); return; }
     const sel = $('#evsel'); sel.innerHTML = CTX.events.map(e => `<option value="${esc(e.id)}">${esc(e.name || ('Løb ' + e.id))}</option>`).join('');
     let start = null; try { const keys = (CTX.me.isAdmin || CTX.me.isSubAdmin) ? ['gc_admin_ev', 'gc_selected_race'] : ['gc_selected_race']; for (const k of keys) { const st = localStorage.getItem(k); start = CTX.events.find(e => String(e.id) === st); if (start) break; } } catch (e) {}
     start = start || CTX.events[0]; sel.value = String(start.id);
