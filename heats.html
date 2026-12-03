@@ -1480,7 +1480,7 @@ async function refreshApp(manual) {
 async function openEvent(id) {
   CTX.evId = id; const ev = evById(id); const me = CTX.me;
   CTX.canEdit = !!(me.isAdmin || me.isSubAdmin || (ev.gridOfficials || []).includes(me.id));
-  try { localStorage.setItem('gc_selected_race', String(id)); } catch (e) {}
+  try { localStorage.setItem((me.isAdmin || me.isSubAdmin) ? 'gc_admin_ev' : 'gc_selected_race', String(id)); } catch (e) {}
   S = fresh(); saved = {}; clearTimeout(saveTimer); saveTimer = null;
   try { const u = JSON.parse(localStorage.getItem(KEY + ':' + id)); if (u) S.ui = { ...S.ui, ...u }; } catch (e) {}
   await loadEntries();
@@ -1506,7 +1506,7 @@ async function boot() {
     CTX.events = CTX.me.isAdmin || CTX.me.isSubAdmin ? all : all.filter(e => (e.gridOfficials || []).includes(CTX.me.id));
     if (!CTX.events.length) { gate('', '<div style="font-size:18px;font-weight:700;margin-bottom:10px">Ingen adgang</div><div class="muted" style="margin-bottom:14px">Du er ikke tildelt rollen “Beregning” på nogen løb. Bed en admin om at tildele den under Officials.</div><a class="btn pri" href="index.html" style="text-decoration:none">← GridControl</a>'); return; }
     const sel = $('#evsel'); sel.innerHTML = CTX.events.map(e => `<option value="${esc(e.id)}">${esc(e.name || ('Løb ' + e.id))}</option>`).join('');
-    let start = null; try { const st = localStorage.getItem('gc_selected_race'); start = CTX.events.find(e => String(e.id) === st); } catch (e) {}
+    let start = null; try { const keys = (CTX.me.isAdmin || CTX.me.isSubAdmin) ? ['gc_admin_ev', 'gc_selected_race'] : ['gc_selected_race']; for (const k of keys) { const st = localStorage.getItem(k); start = CTX.events.find(e => String(e.id) === st); if (start) break; } } catch (e) {}
     start = start || CTX.events[0]; sel.value = String(start.id);
     sel.addEventListener('change', async () => { gate('Indlæser …'); await openEvent(CTX.events.find(e => String(e.id) === sel.value).id); gate(''); });
     await openEvent(start.id); gate('');
