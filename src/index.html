@@ -5200,6 +5200,8 @@ function UserApp({state:fullState,dispatch}){
   const showPushBanner=!bannerDismissed&&(pushState==="off")&&!isGuest;
   // Technical control PDFs: only admin, sub-admin, or an official assigned to technical control on at least one event
   const canSeeTechPdfs=!!(u?.isAdmin||u?.isSubAdmin||u?.type==="admin"||(state.events||[]).some(ev=>(ev.techOfficials||[]).includes(u?.id)));
+  // Startopstilling & point (heats.html): admin/sub-admin, or an official given the "Beregning" role on at least one race
+  const canSeeGrid=!!(u?.isAdmin||u?.isSubAdmin||u?.type==="admin"||(state.events||[]).some(ev=>(ev.gridOfficials||[]).includes(u?.id)));
   const scanEvents=(state.events||[]).filter(ev=>sportById(sportOfEvent(state,ev)).scanning); // scanning only exists in karting
   const canSeeScanning=!!((u?.isAdmin||u?.isSubAdmin||u?.type==="admin")&&((state.events||[]).length===0||scanEvents.length>0)||scanEvents.some(ev=>(ev.scanningOfficials||[]).includes(u?.id)));
 
@@ -5245,6 +5247,7 @@ function UserApp({state:fullState,dispatch}){
       ...(canSeeScanning&&stationOk("scanningOfficials")&&(!_selRace||sportById(sportOfEvent(state,_selRace)).scanning)?[{id:"scanning",icon:"📷",label:"Udstyrsscanning",group:"official",href:"scan.html"}]:[]),
       ...(stationOk("techOfficials")?[{id:"tech",icon:"🔩",label:t.colName==="Navn"?"Teknisk kontrol":"Tech control",group:"official"}]:[]),
       {divider:true,group:"official"},
+      ...(canSeeGrid?[{id:"startgrid",icon:"🧮",label:"Startopstilling & point",group:"official",href:"heats.html"}]:[]),
       ...(stationOk("licenseOfficials")?[{id:"licensecheck",icon:"🪪",label:t.navLicenseCheck,group:"official"}]:[]),
       {id:"driverlist",icon:"👥",label:t.navDriverList,group:"official"},
       ...(canSeeTechPdfs?[{id:"techpdfs",icon:"📄",label:"Teknisk kontrol PDF'er",group:"official"}]:[]),
@@ -6460,7 +6463,7 @@ function officialQualifies(u,reqCodes){
   const today=new Date();
   return (u.officialGrades||[]).some(g=>(!g.expires||new Date(g.expires)>=today)&&need.includes(normGrade(gradeSplit(g.grade).code)));
 }
-const STATION_REQ_ROLES=[["noseOfficials","Front fairing-indberetning","🔧"],["weightOfficials","Vægt-indberetning","⚖️"],["techOfficials","Teknisk kontrol","🔩"],["reportingOfficials","Indrapportering","🔍"],["scanningOfficials","Udstyrsscanning","📷"],["licenseOfficials","Licens kontrol","🪪"]];
+const STATION_REQ_ROLES=[["noseOfficials","Front fairing-indberetning","🔧"],["weightOfficials","Vægt-indberetning","⚖️"],["techOfficials","Teknisk kontrol","🔩"],["reportingOfficials","Indrapportering","🔍"],["scanningOfficials","Udstyrsscanning","📷"],["licenseOfficials","Licens kontrol","🪪"],["gridOfficials","Beregning (startopstilling)","🧮"]];
 function AdminRoleRequirements({state,dispatch}){
   const reqs=state.officialRoleReqs||{};
   const gradeCodes=[...new Set((state.officialGrades||[]).map(g=>gradeTypeParts(g).code).filter(Boolean))].sort((a,b)=>gradeCodeNum(a)-gradeCodeNum(b)||a.localeCompare(b));
@@ -6584,6 +6587,7 @@ function AdminEventRoleAssign({state,dispatch,seriesScope}){
     {roleCard("reportingOfficials","Indrapportering","🔍",C.purple)}
     {(!ev||sportById(sportOfEvent(state,ev)).scanning)&&roleCard("scanningOfficials","Udstyrsscanning","📷",C.cyan)}
     {roleCard("licenseOfficials","Licens kontrol","🪪",C.green)}
+    {roleCard("gridOfficials","Beregning (startopstilling & point)","🧮",C.orange)}
   </Card>;
 }
 
@@ -10643,7 +10647,7 @@ function AdminApp({state:fullState,dispatch}){
       raceSeries:(fullState.raceSeries||[]).filter(x=>sportById(x.sportId).id===sp)};
   },[fullState,isSub,mySeriesIds.join(","),adminSport,sportOptions.length]);
   // Sections a sub-admin is allowed to see (per plan). Main admin sees everything.
-  const subAllowed=new Set(["dashboard","events","registrations","driverlist","import","groups","officials","docs","notifications","penalties","inspection","standings","techpdfs","scanning","racereport","licensecheck","setup"]);
+  const subAllowed=new Set(["dashboard","events","registrations","driverlist","import","groups","officials","docs","notifications","penalties","inspection","standings","techpdfs","scanning","racereport","licensecheck","startgrid","setup"]);
 
   const [sec,setSec]=useState("dashboard");
   const [isMobile,setIsMobile]=useState(typeof window!=="undefined"?window.innerWidth<768:false);
@@ -10688,6 +10692,7 @@ function AdminApp({state:fullState,dispatch}){
     {id:"techpdfs",icon:"📄",label:t.navTechPdfs},
     {id:"racereport",icon:"🧾",label:t.navRaceReport},
     ...((activeSports.length===0||activeSports.some(id=>sportById(id).scanning))?[{id:"scanning",icon:"📷",label:"Udstyrsscanning",href:"scan.html"}]:[]),
+    {id:"startgrid",icon:"🧮",label:"Startopstilling & point",href:"heats.html"},
     {divider:true},
     {id:"setup",icon:"⚙️",label:t.navSetupAdmin},
     {divider:true},

@@ -1,0 +1,1530 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Startopstilling & point – GridControl</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600;700;900&family=Barlow+Condensed:wght@700;900&display=swap" rel="stylesheet">
+<style>:root{
+  /* GridControl – mørkt tema (DARK_THEME) */
+  --red:#E30613; --red-dark:#B30010; --bg:#0D0D0D; --surface:#181818; --surface2:#232323; --surface3:#2a2a2a; --border:#2E2E2E;
+  --text:#F5F5F5; --muted:#888; --dim:#444; --gold:#FFD700; --green:#00CC66; --orange:#FF8800; --blue:#2080FF; --purple:#9B59B6; --cyan:#00CCCC; --danger:#FF4466;
+  --brand:#E30613;
+  --gA:#2080FF; --gB:#FF8800; --gC:#00CC66; --gD:#9B59B6; --gE:#E30613; --gF:#00CCCC; --gG:#FF4466; --gH:#B8860B;
+}
+html[data-theme=light]{
+  /* GridControl – lyst tema (LIGHT_THEME) */
+  --bg:#F4F4F4; --surface:#FFFFFF; --surface2:#F0F0F0; --surface3:#E4E4E4; --border:#DADADA;
+  --text:#1A1A1A; --muted:#6B6B6B; --dim:#AAAAAA; --gold:#B8860B; --green:#0A9E52; --orange:#CC6D00; --blue:#1A66CC; --purple:#7D3C98; --cyan:#0B8484;
+  --gA:#1A66CC; --gB:#CC6D00; --gC:#0A9E52; --gD:#7D3C98; --gF:#0B8484; --gH:#B8860B;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{font:14px/1.45 'Barlow',system-ui,-apple-system,"Segoe UI",Arial,sans-serif;color:var(--text);background:var(--bg)}
+button,input,select,textarea{font:inherit;color:inherit}
+::-webkit-scrollbar{width:8px;height:8px} ::-webkit-scrollbar-thumb{background:var(--border);border-radius:4px}
+a{color:var(--red)}
+.cond{font-family:'Barlow Condensed','Barlow',sans-serif}
+#app{display:grid;grid-template-columns:250px 1fr;grid-template-rows:auto 1fr;height:100vh}
+header.top{grid-column:1/3;display:flex;align-items:center;gap:12px;padding:12px 18px;background:var(--surface);border-bottom:1px solid var(--border)}
+header.top .logo{font-weight:900;font-size:16px;letter-spacing:.3px}
+header.top .logo b{color:var(--red);font-weight:900}
+header.top .mod{color:var(--muted);font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:1px}
+header.top .tag{font-size:11px;font-weight:700;background:rgba(255,136,0,.13);color:var(--orange);border:1px solid rgba(255,136,0,.27);padding:2px 9px;border-radius:20px}
+header.top .ev{margin-left:auto;font-weight:900;font-family:'Barlow Condensed',sans-serif;text-transform:uppercase;font-size:17px;letter-spacing:.5px}
+header.top .saved{font-size:12px;color:var(--muted)}
+header.top .theme{background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:5px 9px;cursor:pointer}
+nav#nav{background:var(--surface);border-right:1px solid var(--border);overflow:auto;padding:12px 10px}
+nav .sec{font-size:10px;text-transform:uppercase;letter-spacing:1px;color:var(--muted);margin:16px 8px 6px;font-weight:700}
+nav a{display:flex;align-items:center;gap:8px;padding:9px 10px;border-radius:8px;cursor:pointer;color:var(--text);text-decoration:none;font-weight:600;border-left:3px solid transparent}
+nav a:hover{background:var(--surface2)}
+nav a.on{background:var(--surface2);border-left-color:var(--red)}
+nav a .n{margin-left:auto;font-size:11px;color:var(--muted)}
+nav .steps{display:flex;gap:3px;margin-left:auto}
+nav .steps i{width:7px;height:7px;border-radius:50%;background:var(--dim);display:block}
+nav .steps i.half{background:var(--orange)} nav .steps i.done{background:var(--green)}
+main#main{overflow:auto;padding:22px 26px 60px}
+h1{font-family:'Barlow Condensed','Barlow',sans-serif;font-size:24px;font-weight:900;text-transform:uppercase;letter-spacing:.5px;margin:0 0 2px}
+h1::before{content:"";display:block;width:32px;height:3px;background:var(--red);margin-bottom:8px}
+h2{font-family:'Barlow Condensed','Barlow',sans-serif;font-size:18px;font-weight:900;text-transform:uppercase;letter-spacing:.5px;margin:24px 0 10px}
+h3{font-size:15px;margin:0;font-weight:700}
+.sub{color:var(--muted);margin-bottom:14px;font-size:13px}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:14px;margin-bottom:12px}
+.card.tight{padding:12px}
+.card h3{font-family:'Barlow Condensed','Barlow',sans-serif;text-transform:uppercase;letter-spacing:.5px;font-size:16px;font-weight:900}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.grid2{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(360px,1fr));gap:14px}
+label.f{display:flex;flex-direction:column;gap:4px;font-size:10px;letter-spacing:1px;text-transform:uppercase;color:var(--muted);font-weight:700}
+label.f>input,label.f>select,label.f>textarea{font-size:14px;letter-spacing:0;text-transform:none;font-weight:400;color:var(--text)}
+input[type=text],input[type=number],select,textarea{background:var(--surface2);border:1px solid var(--border);border-radius:6px;padding:9px 11px;min-width:0;color:var(--text)}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--red)}
+select option{background:var(--surface2);color:var(--text)}
+input[type=number]{width:110px}
+input[type=checkbox]{accent-color:var(--red)}
+textarea{font-family:ui-monospace,Consolas,monospace;font-size:13px}
+.btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--border);background:var(--surface2);color:var(--text);border-radius:8px;padding:10px 16px;cursor:pointer;white-space:nowrap;font-weight:700;font-size:13px}
+.btn:hover{border-color:var(--muted)}
+.btn.pri{background:var(--red);border-color:var(--red);color:#fff}
+.btn.pri:hover{background:var(--red-dark);border-color:var(--red-dark)}
+.btn.red{background:var(--red);border-color:var(--red);color:#fff}
+.btn.danger{background:#400010;border-color:rgba(255,68,102,.27);color:var(--danger)}
+.btn.ghost{border-color:transparent;background:transparent;color:var(--muted)}
+.btn.ghost:hover{color:var(--text)}
+.btn.sm{padding:7px 12px;font-size:12px}
+.btn:disabled{background:var(--surface2);color:var(--dim);cursor:default;border-color:var(--border)}
+.tabs{display:flex;gap:2px;border-bottom:1px solid var(--border);margin:14px 0 18px;flex-wrap:wrap}
+.tabs a{padding:10px 14px;cursor:pointer;border-bottom:3px solid transparent;color:var(--muted);font-weight:900;font-family:'Barlow Condensed','Barlow',sans-serif;text-transform:uppercase;letter-spacing:.6px;font-size:15px;text-decoration:none}
+.tabs a:hover{color:var(--text)}
+.tabs a.on{color:var(--text);border-color:var(--red)}
+.tabs a .b{font-family:'Barlow',sans-serif;font-size:11px;font-weight:700;margin-left:6px;padding:1px 7px;border-radius:20px;background:var(--surface2);color:var(--muted);border:1px solid var(--border);letter-spacing:0}
+.tabs a .b.done{background:rgba(0,204,102,.13);color:var(--green);border-color:rgba(0,204,102,.27)}
+.note{padding:10px 12px;border-radius:8px;background:rgba(32,128,255,.1);color:var(--text);border:1px solid rgba(32,128,255,.3);margin-bottom:12px;font-size:13px}
+.warn{padding:10px 12px;border-radius:8px;background:rgba(255,136,0,.1);color:var(--text);border:1px solid rgba(255,136,0,.35);margin-bottom:12px;font-size:13px}
+.warn b{color:var(--orange)}
+.warn.acked{background:var(--surface2);border-color:var(--border);color:var(--muted)}
+.warn ul{margin:6px 0 0 18px;padding:0}
+.err{background:rgba(255,68,102,.1);color:var(--danger);border-color:rgba(255,68,102,.35)}
+table.t{width:100%;border-collapse:collapse;background:var(--surface);font-size:13px;border:1px solid var(--border);border-radius:10px;overflow:hidden}
+table.t th{text-align:left;font-size:10px;text-transform:uppercase;letter-spacing:1px;color:var(--muted);border-bottom:1px solid var(--border);padding:8px;white-space:nowrap;background:var(--surface2);font-weight:700}
+table.t td{border-bottom:1px solid var(--border);padding:7px 8px;vertical-align:middle}
+table.t tr:last-child td{border-bottom:none}
+table.t td.num,table.t th.num{text-align:right;font-variant-numeric:tabular-nums}
+table.t td.c,table.t th.c{text-align:center}
+table.t tr.tie td{background:rgba(255,215,0,.09)}
+table.t tr.wd td{color:var(--dim);text-decoration:line-through}
+table.t td.dim{color:var(--dim)}
+.pill{display:inline-block;font-size:11px;font-weight:700;padding:2px 9px;border-radius:20px;background:var(--surface2);color:var(--muted);border:1px solid var(--border)}
+.pill.ok{background:rgba(0,204,102,.13);color:var(--green);border-color:rgba(0,204,102,.27)}
+.pill.w{background:rgba(255,136,0,.13);color:var(--orange);border-color:rgba(255,136,0,.27)}
+.pill.e{background:rgba(255,68,102,.13);color:var(--danger);border-color:rgba(255,68,102,.27)}
+.pill.on{background:rgba(227,6,19,.15);color:var(--text);border-color:var(--red)}
+.gchip{display:inline-flex;align-items:center;justify-content:center;min-width:22px;height:22px;border-radius:6px;color:#fff;font-weight:900;font-size:12px;padding:0 5px;font-family:'Barlow Condensed',sans-serif}
+.muted{color:var(--muted)} .small{font-size:12px} .mono{font-family:ui-monospace,Consolas,monospace}
+.sess{display:flex;flex-direction:column;gap:10px}
+.sess .hd{display:flex;align-items:center;gap:8px}
+.sess .hd h3{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.mini{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:3px 10px;font-size:12px;padding-bottom:14px}
+.mini .s{display:flex;gap:6px;align-items:center;padding:3px 7px;border-radius:6px;background:var(--surface2);border:1px solid var(--border);min-height:27px}
+.mini .s.in{border-left:3px solid var(--red)}
+.mini .s .p{color:var(--muted);width:18px;text-align:right;font-variant-numeric:tabular-nums}
+.mini .s .k{font-weight:900;min-width:30px;font-variant-numeric:tabular-nums;font-family:'Barlow Condensed',sans-serif;font-size:14px}
+.mini .s .nm{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;flex:1}
+.mini .s.empty{background:repeating-linear-gradient(45deg,var(--surface),var(--surface) 6px,var(--surface2) 6px,var(--surface2) 12px)}
+.mini .s.off{transform:translateY(14px)}
+.drop{text-decoration:line-through;color:var(--dim)}
+.toast{position:fixed;right:20px;bottom:20px;background:var(--surface3);color:var(--text);border:1px solid var(--border);border-left:3px solid var(--green);padding:11px 15px;border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.4);z-index:50;max-width:440px}
+.toast.err{border-left-color:var(--danger)}
+.empty-state{text-align:center;padding:40px;color:var(--muted)}
+.scale-pts{width:100%}
+.logo-prev{height:40px;max-width:140px;object-fit:contain;border:1px solid var(--border);border-radius:6px;padding:3px;background:#fff}
+.t1{display:flex;gap:10px}
+.t1 label{flex:1;border:1px solid var(--border);background:var(--surface2);border-radius:10px;padding:10px;cursor:pointer;display:flex;gap:10px;align-items:center}
+.t1 label.on{border-color:var(--red);box-shadow:0 0 0 1px var(--red)}
+.t1 svg{flex:none}
+.t1 svg .road{stroke:var(--text)} .t1 svg .lane{stroke:var(--surface)}
+
+/* ── Forhåndsvisning / print ───────────────────────────── */
+#preview{position:fixed;inset:0;background:rgba(0,0,0,.8);z-index:40;display:none;flex-direction:column}
+#preview.open{display:flex}
+#preview .bar{display:flex;gap:10px;align-items:center;padding:10px 16px;background:var(--surface);color:var(--text);border-bottom:1px solid var(--border)}
+#preview .bar .ttl{font-weight:700;flex:1}
+#preview .pages{overflow:auto;flex:1;padding:24px;display:flex;flex-direction:column;align-items:center;gap:24px}
+#preview .sheet{box-shadow:0 10px 40px rgba(0,0,0,.4);zoom:.72}
+
+.sheet{width:210mm;height:296.5mm;background:#fff;color:#111;position:relative;overflow:hidden;font-family:'Barlow',Arial,"Helvetica Neue",Helvetica,sans-serif;padding:9mm 10mm 0;display:flex;flex-direction:column}
+.sheet.land{width:297mm;height:209.5mm}
+.sheet .sh-head{display:grid;grid-template-columns:42mm 1fr 42mm;align-items:center;gap:4mm;height:20mm}
+.sheet .sh-head img{max-height:18mm;max-width:42mm;object-fit:contain}
+.sheet .sh-head .r{text-align:right}
+.sheet .sh-title{text-align:center;font-size:25pt;font-weight:900;font-family:'Barlow Condensed','Barlow',Arial,sans-serif;text-transform:uppercase;letter-spacing:.3px;line-height:1}
+.sheet .sh-band{display:flex;align-items:stretch;margin-top:3mm;border-radius:2mm;overflow:hidden;background:#111;color:#fff}
+.sheet .sh-band>div{padding:2.2mm 4mm;font-size:13pt;font-weight:900;font-family:'Barlow Condensed','Barlow',Arial,sans-serif;text-transform:uppercase;letter-spacing:.5px}
+.sheet .sh-band .cls{background:var(--brand)}
+.sheet .sh-band .ses{flex:1}
+.sheet .sh-band .meta{font-family:'Barlow',Arial,sans-serif!important;font-weight:600;font-size:9pt;text-transform:none;letter-spacing:0;display:flex;align-items:center;color:#d1d5db}
+.sheet .sh-body{flex:1;position:relative;padding-top:3mm;min-height:0}
+.sheet .sh-foot{height:17mm;margin:0 -10mm;padding:0 10mm;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:6mm;font-size:8.5pt;border-top:2.2mm solid transparent;border-image:repeating-linear-gradient(90deg,#111 0 2.2mm,#fff 2.2mm 4.4mm) 1;position:relative}
+.sheet .sh-foot .lbl{color:#6b7280;display:inline-block;min-width:24mm;margin-right:2mm}
+.sheet .sh-foot .r .lbl{min-width:0}
+.sheet .sh-foot img{max-height:11mm;max-width:50mm;object-fit:contain}
+.sheet .sh-foot .r{text-align:right}
+
+/* startopstilling */
+.gridwrap{position:relative;margin:0 auto}
+.gridtop{display:flex;justify-content:space-between;align-items:flex-end;font-size:8.5pt;color:#374151;margin:1mm 0 2mm;font-weight:700}
+.gridtop .t1i{display:flex;align-items:center;gap:1.5mm;color:#111}
+.gcell{position:absolute;display:flex;align-items:stretch;border:.35mm solid #111;border-radius:1.6mm;overflow:hidden;background:#fff}
+.gcell .pos{width:9mm;display:flex;align-items:center;justify-content:center;background:#111;color:#fff;font-weight:900}
+.gcell .kart{font-family:'Barlow Condensed','Barlow',Arial,sans-serif;display:flex;align-items:center;justify-content:center;font-weight:900;font-variant-numeric:tabular-nums;letter-spacing:-.3px;border-right:.25mm solid #d1d5db}
+.gcell .info{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;padding:0 2.5mm}
+.gcell .nm{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gcell .ln{color:#374151;display:flex;gap:2.5mm;white-space:nowrap;align-items:center}
+.gcell .ln b{color:#111}
+.gcell .gdot{display:inline-flex;align-items:center;justify-content:center;border-radius:1mm;color:#fff;font-weight:900;padding:0 1mm}
+.gcell.empty{border-style:dashed;border-color:#9ca3af;background:#fff}
+.gcell.empty .pos{background:#9ca3af}
+.gcell.pole{box-shadow:0 0 0 .6mm var(--brand)}
+.gcell .pole-lbl{position:absolute;right:1.5mm;top:.6mm;font-size:5.5pt;font-weight:900;color:var(--brand);text-transform:uppercase;letter-spacing:.4px}
+
+/* pointtabel */
+table.pts{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+table.pts th{background:#111;color:#fff;font-weight:700;padding:1.2mm 1.4mm;text-align:center;white-space:nowrap}
+table.pts th.l,table.pts td.l{text-align:left}
+table.pts td{padding:0 1.4mm;text-align:center;border-bottom:.2mm solid #e5e7eb;white-space:nowrap}
+table.pts tr:nth-child(even) td{background:#f5f5f5}
+table.pts tr.tie td{background:#fef3c7!important}
+table.pts td.tot{font-weight:900}
+table.pts td.nm{overflow:hidden;text-overflow:ellipsis;max-width:60mm}
+table.pts td.dash{color:#9ca3af}
+.legend{font-size:7.5pt;color:#6b7280;margin-top:2mm}
+
+/* resultater */
+table.res{width:100%;border-collapse:collapse;font-size:3mm;font-variant-numeric:tabular-nums}
+table.res th{background:#111;color:#fff;font-weight:700;padding:1.3mm 1.5mm;white-space:nowrap;text-align:center}
+table.res th.l{text-align:left}
+table.res td{padding:.9mm 1.5mm;border-bottom:.2mm solid #e5e7eb;text-align:center;vertical-align:top;white-space:nowrap}
+table.res td.l{text-align:left}
+table.res td.nm{max-width:55mm;overflow:hidden;text-overflow:ellipsis;font-weight:600}
+table.res td.cm{white-space:normal;font-size:2.6mm;color:#374151;min-width:45mm}
+table.res tr:nth-child(even) td{background:#f7f7f7}
+table.res tr.st td:first-child,table.res tr.st td:nth-child(2){color:#b91c1c;font-weight:700}
+table.res tr.sec td{background:var(--brand)!important;color:#fff;font-weight:800;text-transform:uppercase;letter-spacing:.4px;padding:1.6mm 2mm;font-size:3.2mm;text-align:left}
+
+/* liste (kvalifikationsgrupper) */
+table.lst{width:100%;border-collapse:collapse;font-size:10pt}
+table.lst th{background:#111;color:#fff;padding:1.5mm 2mm;text-align:left}
+table.lst td{padding:1.4mm 2mm;border-bottom:.2mm solid #e5e7eb}
+table.lst tr:nth-child(even) td{background:#f5f5f5}
+
+@media print{
+  @page{margin:0}
+  body{background:#fff}
+  #app,#preview .bar,.toast{display:none!important}
+  #preview{position:static;display:block!important;background:none}
+  #preview .pages{padding:0;display:block;overflow:visible}
+  #preview .sheet{zoom:1;box-shadow:none;break-after:page;page-break-after:always}
+  #preview .sheet:last-child{break-after:auto;page-break-after:auto}
+  *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
+
+.pbtns{display:inline-flex;gap:6px;align-items:center;flex-wrap:wrap}
+</style>
+<style id="pageStyle">@page{size:A4 portrait;margin:0}</style>
+</head>
+<body>
+<div id="app">
+  <header class="top"><span class="logo"><b>GRID</b>CONTROL</span><span class="mod">Startopstilling &amp; point</span><a class="tag" href="index.html" style="text-decoration:none">← GridControl</a><select id="evsel" style="background:var(--surface2);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:5px 8px;font:inherit;max-width:260px"></select>
+    <span class="ev" id="evname"></span><span class="saved" id="saved"></span><button class="theme" id="themeBtn" data-act="theme" title="Skift lyst/mørkt tema">☀</button></header>
+  <nav id="nav"></nav>
+  <main id="main"></main>
+</div>
+<div id="gate" style="position:fixed;inset:0;z-index:9999;background:var(--bg);color:var(--text);display:flex;align-items:center;justify-content:center;text-align:center;padding:24px"><div id="gatemsg">Indlæser …</div></div>
+<div id="preview"><div class="bar"><span class="ttl"></span>
+  <span class="small" style="color:#9ca3af">Vælg “Gem som PDF” som printer for at lave en PDF</span>
+  <button class="btn pri" data-act="print">🖨 Udskriv / Gem som PDF</button>
+  <button class="btn" data-act="closePreview">Luk</button></div><div class="pages"></div></div>
+<input type="file" id="file" hidden>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script>/* ════════════════════════════════════════════════════════════════════
+   GridEngine – regnemotor til startopstilling & point
+   Ren logik uden DOM. Samme kode flyttes senere ind i GridControl.
+   ════════════════════════════════════════════════════════════════════ */
+const GridEngine = (() => {
+  'use strict';
+
+  /* ── Tekst & CSV ─────────────────────────────────────────────── */
+  function decodeBytes(buf) {
+    const bytes = buf instanceof Uint8Array ? buf : new Uint8Array(buf);
+    try { return new TextDecoder('utf-8', { fatal: true }).decode(bytes).replace(/^﻿/, ''); }
+    catch (e) { return new TextDecoder('windows-1252').decode(bytes); }
+  }
+
+  function parseCSV(text) {
+    text = String(text).replace(/^﻿/, '');
+    const rows = []; let row = [], f = '', q = false;
+    for (let i = 0; i < text.length; i++) {
+      const c = text[i];
+      if (q) {
+        if (c === '"') { if (text[i + 1] === '"') { f += '"'; i++; } else q = false; }
+        else f += c;
+      } else if (c === '"') q = true;
+      else if (c === ',') { row.push(f); f = ''; }
+      else if (c === '\n' || c === '\r') {
+        if (c === '\r' && text[i + 1] === '\n') i++;
+        row.push(f); rows.push(row); row = []; f = '';
+      } else f += c;
+    }
+    if (f !== '' || row.length) { row.push(f); rows.push(row); }
+    return rows.map(r => r.map(x => x.replace(/﻿/g, '')));
+  }
+
+  const norm = s => String(s ?? '').replace(/﻿/g, '').trim();
+  const normName = s => norm(s).toLowerCase().replace(/\s+/g, ' ');
+
+  function parseTime(s) {
+    s = norm(s); if (!s) return null;
+    const m = s.match(/^(?:(\d+):)?(\d+(?:[.,]\d+)?)$/);
+    if (!m) return null;
+    const ms = Math.round(((m[1] ? +m[1] * 60 : 0) + parseFloat(m[2].replace(',', '.'))) * 1000);
+    return isFinite(ms) ? ms : null;
+  }
+  function fmtTime(ms) {
+    if (ms == null) return '';
+    const m = Math.floor(ms / 60000), s = (ms % 60000) / 1000;
+    return m ? `${m}:${s.toFixed(3).padStart(6, '0')}` : s.toFixed(3);
+  }
+
+  /* ── Orbits-resultater ───────────────────────────────────────── */
+  // Returnerer { rows:[{order,pos,status,no,name,cls,bestMs,laps,total,comment}], warnings }
+  function parseOrbits(text) {
+    const t = parseCSV(text).filter(r => r.some(x => norm(x)));
+    if (!t.length) throw new Error('Filen er tom.');
+    const head = t[0].map(norm);
+    const col = n => head.findIndex(h => h.toLowerCase() === n.toLowerCase());
+    const iPos = col('Pos'), iNo = col('No.'), iName = col('Name'), iCls = col('Class');
+    if (iPos < 0 || iNo < 0) throw new Error('Kolonnerne "Pos" og "No." blev ikke fundet – er det en Orbits-resultatfil?');
+    const iBest = col('Best Tm'), iLaps = col('Laps'), iTot = col('Total Tm'), iCom = col('Comment'), iDiff = col('Diff'), iGap = col('Gap'), iIn = col('In Lap');
+    const rows = [];
+    t.slice(1).forEach((r, k) => {
+      const no = norm(r[iNo]); if (!no) return;
+      const p = norm(r[iPos]).toUpperCase();
+      let status = 'OK', pos = null;
+      if (/^\d+$/.test(p)) pos = +p;
+      else if (['DQ', 'DSQ', 'EX', 'EXC'].includes(p)) status = 'DQ';
+      else if (['DNF', 'NC'].includes(p)) status = 'DNF';
+      else if (['DNS', 'DNQ'].includes(p)) status = 'DNS';
+      else status = p || 'DNS';
+      rows.push({
+        order: rows.length + 1, pos, status, no,
+        name: iName >= 0 ? norm(r[iName]) : '', cls: iCls >= 0 ? norm(r[iCls]) : '',
+        bestMs: iBest >= 0 ? parseTime(r[iBest]) : null,
+        laps: iLaps >= 0 && norm(r[iLaps]) !== '' ? +norm(r[iLaps]) : null,
+        total: iTot >= 0 ? norm(r[iTot]) : '', comment: iCom >= 0 ? norm(r[iCom]) : '',
+        diff: iDiff >= 0 ? norm(r[iDiff]) : '', gap: iGap >= 0 ? norm(r[iGap]) : '', inLap: iIn >= 0 ? norm(r[iIn]) : ''
+      });
+    });
+    return { rows, hasBest: iBest >= 0 };
+  }
+
+  /* ── Tilmeldinger & mesterskabsstilling ──────────────────────── */
+  function parseEntries(text) {
+    const t = parseCSV(text).filter(r => r.some(x => norm(x)));
+    const head = t[0].map(x => norm(x).toLowerCase());
+    const find = (...names) => head.findIndex(h => names.includes(h));
+    const iName = find('navn', 'name'), iCls = find('klasse', 'class'), iNo = find('startnr.', 'startnr', 'nr.', 'nr', 'no.', 'no');
+    if (iName < 0 || iCls < 0 || iNo < 0) throw new Error('Kolonnerne Navn, Klasse og Startnr. blev ikke fundet.');
+    return t.slice(1).map(r => ({ name: norm(r[iName]), cls: norm(r[iCls]), no: norm(r[iNo]) }))
+      .filter(e => e.no && e.cls);
+  }
+
+  // { "Rotax Senior": { "98": {pl:1, name:"…"} , … }, … }
+  function parseStandings(text) {
+    const out = {}; let cls = null;
+    for (const r of parseCSV(text)) {
+      const cells = r.map(norm);
+      if (!cells.some(Boolean)) continue;
+      if (cells.filter(Boolean).length === 1 && !/^\d+$/.test(cells[0]) && cells[0]) { cls = cells[0]; out[cls] = {}; continue; }
+      if (/^pl\.?$/i.test(cells[0])) continue;
+      if (cls && /^\d+$/.test(cells[0]) && cells[1]) out[cls][cells[1]] = { pl: +cells[0], name: cells[2] || '' };
+    }
+    return out;
+  }
+
+  // Standardforslag til løbsklasser ud fra tilmeldingsklasser og stillinger
+  function suggestRaceClasses(entries, standings) {
+    const classes = [...new Set(entries.map(e => e.cls))];
+    const used = new Set(), out = [];
+    // "<X> General" samler tilmeldingsklasser, der starter med <X>
+    for (const key of Object.keys(standings)) {
+      const m = key.match(/^(.*)\s+General$/i); if (!m) continue;
+      const base = m[1];
+      const members = classes.filter(c => !used.has(c) && (c === base || c.startsWith(base)));
+      if (members.length > 1) { members.forEach(c => used.add(c)); out.push({ name: key, members, standingsKey: key }); }
+    }
+    for (const c of classes) if (!used.has(c)) out.push({ name: c, members: [c], standingsKey: standings[c] ? c : '' });
+    const order = ['micro', 'mini', 'junior', 'senior', 'dd2 master', 'dd2'];
+    const rank = n => { const l = n.toLowerCase(); const i = order.findIndex(o => l.includes(o)); return i < 0 ? 99 : i; };
+    return out.sort((a, b) => rank(a.name) - rank(b.name) || a.name.localeCompare(b.name));
+  }
+
+  /* ── Hjælpere ────────────────────────────────────────────────── */
+  const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+  const letter = i => LETTERS[i] || ('G' + (i + 1));
+  function hash32(str) { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+  const byNum = (a, b) => (+a || 0) - (+b || 0) || String(a).localeCompare(String(b));
+
+  // Cirkelmetoden: alle grupper møder alle (G lige). Bruges som forslag til heatmatrix.
+  function defaultMatrix(G, rounds) {
+    if (G < 2) return [];
+    const ids = Array.from({ length: G }, (_, i) => letter(i));
+    if (G === 2) return Array.from({ length: rounds || 3 }, () => [['A', 'B']]);
+    const list = G % 2 ? [...ids, null] : ids.slice();
+    const n = list.length, all = [];
+    const fixed = list[0]; let rot = list.slice(1);
+    for (let r = 0; r < n - 1; r++) {
+      const cur = [fixed, ...rot], pairs = [];
+      for (let i = 0; i < n / 2; i++) {
+        const a = cur[i], b = cur[n - 1 - i];
+        if (a && b) pairs.push([a, b].sort());
+      }
+      pairs.sort((x, y) => x[0].localeCompare(y[0]));
+      all.push(pairs);
+      rot = [rot[rot.length - 1], ...rot.slice(0, -1)];
+    }
+    // Rækkefølge som jeres standard: A+B/C+D, A+C/B+D, A+D/B+C …
+    all.sort((x, y) => x[0][1].localeCompare(y[0][1]));
+    return rounds ? all.slice(0, rounds) : all;
+  }
+  function matrixToText(m) { return m.map(r => r.map(p => p.join('+')).join(', ')).join('\n'); }
+  function textToMatrix(t) {
+    return String(t || '').split(/\n/).map(l => l.trim()).filter(Boolean)
+      .map(l => l.split(/[,;]/).map(p => p.trim().toUpperCase()).filter(Boolean).map(p => p.split(/[+&\s]+/).filter(Boolean)));
+  }
+
+  /* ── Pointskala ──────────────────────────────────────────────── */
+  function pointsForPos(scale, p) {
+    const pts = scale.points || [];
+    if (p >= 1 && p <= pts.length) return +pts[p - 1];
+    const b = scale.beyond || { type: 'pos' };
+    if (b.type === 'fixed') return +b.value || 0;
+    if (b.type === 'last') return pts.length ? +pts[pts.length - 1] : 0;
+    return p; // 'pos' = point lig placering
+  }
+  // Returnerer {points, place, label, status, canDrop}
+  function scoreRow(scale, row, ctx) {
+    if (row.status === 'OK') return { points: pointsForPos(scale, row.pos), place: row.pos, label: String(row.pos), status: 'OK', canDrop: true };
+    const rule = (scale.status || {})[row.status] || { type: 'pos', add: 0 };
+    const add = +rule.add || 0;
+    let points;
+    switch (rule.type) {
+      case 'fixed': points = +rule.value || 0; break;
+      case 'resultCount': points = pointsForPos(scale, ctx.resultCount + add); break;
+      case 'entered': points = pointsForPos(scale, ctx.entered + add); break;
+      case 'lastClassified': points = pointsForPos(scale, ctx.lastClassified + add); break;
+      default: points = pointsForPos(scale, row.order);
+    }
+    return { points, place: row.order, label: row.status, status: row.status, canDrop: rule.canDrop !== false };
+  }
+
+  /* ── Hoved-beregning for én løbsklasse ───────────────────────── */
+  // ev = {entries, standings, scales}, rc = løbsklasse
+  function compute(ev, rc) {
+    const cfg = rc.config, W = [];
+    const scaleById = id => (ev.scales || []).find(s => s.id === id) || (ev.scales || [])[0];
+    const heatScale = scaleById(cfg.heatScaleId), preScale = scaleById(cfg.prefinalScaleId);
+    const lowBetter = (heatScale?.better || 'low') === 'low';
+    const withdrawn = new Set(rc.withdrawn || []);
+
+    // 1) Kørere + mesterskabsrangering
+    const st = (ev.standings || {})[rc.standingsKey] || {};
+    // "Udgået" bruges kun før kvalifikationen: køreren fjernes helt (ingen grupper, ingen startpladser).
+    // Har køreren kørt kvalifikation, ignoreres markeringen – efter kvalifikationen er man bare DNS.
+    const qualNos = new Set(Object.keys(rc.results || {}).filter(k => /^Q\d+$/.test(k)).flatMap(k => rc.results[k].rows.map(r => r.no)));
+    const allDrivers = (ev.entries || []).filter(e => rc.members.includes(e.cls)).map(e => {
+      const s = st[e.no];
+      return { no: e.no, name: e.name, cls: e.cls, champ: s ? s.pl : null, champName: s ? s.name : '', nameDiff: !!(s && normName(s.name) !== normName(e.name)),
+        withdrawn: withdrawn.has(e.no) && !qualNos.has(e.no), hasQual: qualNos.has(e.no) };
+    });
+    const removed = allDrivers.filter(d => d.withdrawn);
+    const drivers = allDrivers.filter(d => !removed.includes(d));
+    const dupNo = drivers.map(d => d.no).filter((n, i, a) => a.indexOf(n) !== i);
+    if (dupNo.length) W.push(`Startnummer findes flere gange i klassen: ${[...new Set(dupNo)].join(', ')}`);
+    const seed = String(rc.seed || 1);
+    const champOrder = drivers.slice().sort((a, b) =>
+      (a.champ == null) - (b.champ == null) || (a.champ ?? 0) - (b.champ ?? 0) ||
+      (a.champ == null ? hash32(seed + '|' + a.no) - hash32(seed + '|' + b.no) : 0) || byNum(a.no, b.no));
+    champOrder.forEach((d, i) => d.seedRank = i + 1);
+    const D = Object.fromEntries(drivers.map(d => [d.no, d]));
+    const N = drivers.length, max = Math.max(1, +cfg.maxPerGrid || 34);
+
+    // 2) Kvalifikationsgrupper
+    const qgAuto = Math.max(1, Math.ceil(N / max));
+    const QG = +cfg.qualGroups > 0 ? +cfg.qualGroups : qgAuto; // 0 = automatisk ud fra antal kørere
+    champOrder.forEach((d, i) => d.qualGroup = (i % QG) + 1);
+    const qualSessions = Array.from({ length: QG }, (_, g) => ({
+      key: `Q${g + 1}`, label: QG > 1 ? `Kvalifikation gruppe ${g + 1}` : 'Kvalifikation', kind: 'qual',
+      drivers: champOrder.filter(d => d.qualGroup === g + 1).map(d => d.no)
+    }));
+
+    // 3) Kvalifikationsresultat
+    const qres = rc.results || {};
+    const qualImported = qualSessions.filter(s => qres[s.key]);
+    const qualDone = qualImported.length === QG;
+    const groupLists = [];   // pr. gruppe: gyldige kørere i Orbits-rækkefølge
+    const invalid = [];      // DQ / ingen tid
+    const seen = new Set();
+    qualSessions.forEach((s, gi) => {
+      const r = qres[s.key]; if (!r) return;
+      const valid = [];
+      for (const row of r.rows) {
+        if (!D[row.no]) { W.push(`${s.label}: #${row.no} ${row.name} er ikke tilmeldt klassen – ignoreret.`); continue; }
+        if (seen.has(row.no)) { W.push(`#${row.no} findes i flere kvalifikationsfiler – første bruges.`); continue; }
+        seen.add(row.no);
+        const d = D[row.no];
+        if (QG > 1 && d.qualGroup !== gi + 1) { d.qualMoved = gi + 1; W.push(`#${row.no} ${d.name} er sat i gruppe ${d.qualGroup}, men kørte i ${s.label.toLowerCase()} – tiden tæller i den gruppe, han kørte i.`); }
+        d.qualStatus = row.status; d.qualMs = row.status === 'DQ' ? null : row.bestMs; d.qualRawMs = row.bestMs; d.qualGroupRow = row.order;
+        if (row.status === 'DQ' || d.qualMs == null) invalid.push({ d, gi, order: row.order }); else valid.push(d);
+      }
+      groupLists.push({ gi, list: valid });
+    });
+    let qualOrder = [];
+    if (qualImported.length) {
+      if ((cfg.qualMerge || 'time') === 'interleave' && groupLists.length > 1) {
+        const gl = groupLists.filter(g => g.list.length).sort((a, b) => a.list[0].qualMs - b.list[0].qualMs);
+        const maxLen = Math.max(0, ...gl.map(g => g.list.length));
+        for (let k = 0; k < maxLen; k++) for (const g of gl) if (g.list[k]) qualOrder.push(g.list[k]);
+      } else {
+        qualOrder = groupLists.flatMap(g => g.list).sort((a, b) => a.qualMs - b.qualMs || a.seedRank - b.seedRank);
+      }
+      invalid.sort((a, b) => (a.d.qualStatus === 'DQ') - (b.d.qualStatus === 'DQ') || a.gi - b.gi || a.order - b.order);
+      qualOrder.push(...invalid.map(x => x.d));
+      const missing = champOrder.filter(d => !seen.has(d.no));
+      missing.forEach(d => { d.qualStatus = 'DNS'; d.qualMs = null; });
+      if (qualDone && missing.length) W.push(`Ikke med i kvalifikationen (placeres bagerst): ${missing.map(d => '#' + d.no).join(', ')}`);
+      qualOrder.push(...missing);
+      qualOrder.forEach((d, i) => d.qualPos = i + 1);
+    }
+
+    // 4) Heatgrupper og heats
+    const grouped = N > max;
+    const G = grouped ? Math.max(2, +cfg.heatGroups || 2) : 1;
+    if (qualOrder.length) qualOrder.forEach((d, i) => d.heatGroup = grouped ? letter(i % G) : null);
+    let heatSessions = [];
+    if (!grouped) {
+      const n = Math.max(1, +cfg.heatsNoGroups || 3);
+      heatSessions = Array.from({ length: n }, (_, i) => ({ key: `H${i + 1}`, label: `Heat ${i + 1}`, short: `H${i + 1}`, kind: 'heat', groups: null }));
+    } else {
+      let m = textToMatrix(cfg.matrixText);
+      if (!m.length) m = defaultMatrix(G);
+      const valid = new Set(Array.from({ length: G }, (_, i) => letter(i)));
+      m.forEach((round, ri) => {
+        const used = round.flat();
+        const bad = used.filter(x => !valid.has(x));
+        if (bad.length) W.push(`Heatmatrix runde ${ri + 1}: ukendt gruppe ${[...new Set(bad)].join(', ')} (der er ${G} grupper).`);
+        const miss = [...valid].filter(x => !used.includes(x));
+        if (miss.length) W.push(`Heatmatrix runde ${ri + 1}: gruppe ${miss.join(', ')} kører ikke.`);
+        const twice = used.filter((x, i) => used.indexOf(x) !== i);
+        if (twice.length) W.push(`Heatmatrix runde ${ri + 1}: gruppe ${[...new Set(twice)].join(', ')} kører to gange.`);
+        round.forEach(p => heatSessions.push({ key: `H${ri + 1}:${p.join('')}`, label: `Heat ${ri + 1} – ${p.join(' + ')}`, short: `H${ri + 1} ${p.join('+')}`, kind: 'heat', groups: p, round: ri + 1 }));
+      });
+    }
+    for (const s of heatSessions) {
+      const pool = qualOrder.filter(d => !s.groups || s.groups.includes(d.heatGroup));
+      s.drivers = pool.map(d => d.no);
+      if (s.drivers.length > max) W.push(`${s.label}: ${s.drivers.length} kørere – flere end maks. ${max}.`);
+    }
+
+    // 5) Point i en session
+    // Point for én session. Den, der faktisk har kørt (står i Orbits-filen), tæller – også hvis
+    // vedkommende ikke stod i den beregnede startopstilling. Mangler en kører i filen, men findes
+    // i en anden importeret session i samme runde, er han bare kørt der; ellers DNS.
+    function scoreSession(s, scale, siblings) {
+      const r = qres[s.key]; if (!r) return null;
+      const set = new Set(s.drivers), map = {};
+      const rows = r.rows.filter(row => {
+        if (!D[row.no]) { W.push(`${s.label}: #${row.no} ${row.name} er ikke tilmeldt klassen – ignoreret.`); return false; }
+        if (!set.has(row.no)) W.push(`${s.label}: #${row.no} ${D[row.no].name} stod ikke i startopstillingen, men har kørt – resultatet tæller.`);
+        return true;
+      });
+      const ctx = { resultCount: rows.length, entered: s.drivers.length, lastClassified: Math.max(0, ...rows.filter(x => x.status === 'OK').map(x => x.pos)) };
+      rows.forEach(row => { map[row.no] = { ...scoreRow(scale, row, ctx), comment: row.comment, bestMs: row.bestMs }; });
+      let extra = rows.length;
+      for (const no of s.drivers) if (!map[no]) {
+        const elsewhere = (siblings || []).find(t => t !== s && qres[t.key] && qres[t.key].rows.some(x => x.no === no));
+        if (elsewhere) continue;
+        extra++;
+        map[no] = { ...scoreRow(scale, { status: 'DNS', order: extra }, ctx), missing: true };
+        W.push(`${s.label}: #${no} ${D[no].name} stod i startopstillingen, men mangler i Orbits-filen – behandlet som DNS.`);
+      }
+      return map;
+    }
+    heatSessions.forEach(s => s.score = scoreSession(s, heatScale, heatSessions.filter(t => t.round != null && t.round === s.round)));
+
+    const better = (a, b) => lowBetter ? a - b : b - a;
+    function tiebreakValue(d, lastSession) {
+      if (cfg.tiebreak === 'lastHeat' && !grouped && lastSession && lastSession.score && lastSession.score[d.no]) return lastSession.score[d.no].place;
+      return null;
+    }
+    function rankBy(list, totalOf, lastSession) {
+      const useLast = cfg.tiebreak === 'lastHeat' && !grouped;
+      list.sort((a, b) => better(totalOf(a), totalOf(b)) ||
+        (useLast ? (tiebreakValue(a, lastSession) ?? 1e9) - (tiebreakValue(b, lastSession) ?? 1e9) : 0) ||
+        ((a.qualMs ?? 1e12) - (b.qualMs ?? 1e12)) || ((a.qualPos ?? 1e6) - (b.qualPos ?? 1e6)));
+      list.forEach((d, i) => d._rank = i + 1);
+      list.forEach((d, i) => d._tie = (i > 0 && totalOf(list[i - 1]) === totalOf(d)) || (i < list.length - 1 && totalOf(list[i + 1]) === totalOf(d)));
+      return list;
+    }
+
+    // 6) Samlet heatresultat
+    const heatsImported = heatSessions.filter(s => s.score);
+    const heatsDone = heatSessions.length > 0 && heatsImported.length === heatSessions.length;
+    const drops = Math.max(0, +cfg.heatDrops || 0);
+    for (const d of qualOrder) {
+      const res = heatSessions.filter(s => s.score && s.score[d.no]).map(s => s.score[d.no]);
+      let total = res.reduce((a, r) => a + r.points, 0);
+      d.dropped = [];
+      if (drops && res.length > drops) {
+        const cand = res.filter(r => r.canDrop).sort((a, b) => better(b.points, a.points)).slice(0, drops);
+        cand.forEach(r => { total -= r.points; d.dropped.push(r); });
+      }
+      d.heatTotal = total;
+    }
+    const lastHeat = heatsImported[heatsImported.length - 1];
+    const heatRanking = heatsImported.length ? rankBy(qualOrder.slice(), d => d.heatTotal, lastHeat) : [];
+    heatRanking.forEach(d => { d.heatRank = d._rank; d.heatTie = d._tie; });
+
+    // 7) Prefinaler
+    const preGrouped = N > max;
+    const P = preGrouped ? Math.max(2, +cfg.prefinalGroups || 2) : 1;
+    heatRanking.forEach((d, i) => d.preGroup = preGrouped ? letter(i % P) : null);
+    const preSessions = Array.from({ length: P }, (_, i) => ({
+      key: preGrouped ? `PF:${letter(i)}` : 'PF', label: preGrouped ? `Prefinale ${letter(i)}` : 'Prefinale', short: preGrouped ? `Pre ${letter(i)}` : 'Pre', kind: 'prefinal', groups: preGrouped ? [letter(i)] : null,
+      drivers: heatRanking.filter(d => !preGrouped || d.preGroup === letter(i)).map(d => d.no)
+    }));
+    preSessions.forEach(s => s.score = scoreSession(s, preScale, preSessions));
+    const preImported = preSessions.filter(s => s.score);
+    const preDone = preImported.length === preSessions.length;
+    if (preScale && heatScale && preScale.better !== heatScale.better) W.push('Heat- og prefinaleskala har forskellig retning (flest/færrest point). Heatskalaens retning bruges.');
+
+    // 8) Finaler
+    for (const d of heatRanking) {
+      const r = preSessions.map(s => s.score && s.score[d.no]).find(Boolean);
+      d.prePoints = r ? r.points : null; d.preRes = r || null;
+      d.finalTotal = d.heatTotal + (r ? r.points : 0);
+    }
+    const lastPre = preImported[preImported.length - 1];
+    const finalRanking = preImported.length ? rankBy(heatRanking.slice(), d => d.finalTotal, lastPre) : [];
+    finalRanking.forEach(d => { d.finalRank = d._rank; d.finalTie = d._tie; });
+    const fMax = +cfg.maxPerFinal > 0 ? +cfg.maxPerFinal : max; // 0 = samme som maks. pr. startopstilling
+    const finalCount = Math.max(1, Math.ceil(finalRanking.length / fMax));
+    const finalSessions = Array.from({ length: finalRanking.length ? finalCount : 1 }, (_, i) => ({
+      key: finalCount > 1 ? `F:${letter(i)}` : 'F', label: finalCount > 1 ? `Finale ${letter(i)}` : 'Finale', kind: 'final',
+      drivers: finalRanking.slice(i * fMax, (i + 1) * fMax).map(d => d.no)
+    }));
+
+    return {
+      drivers, removed, D, N, max, fMax, qgAuto, champOrder, qualSessions, qualOrder, qualDone, qualImported: qualImported.length,
+      grouped, G, heatSessions, heatsDone, heatsImported: heatsImported.length, heatRanking,
+      preSessions, preDone, preImported: preImported.length, finalRanking, finalSessions,
+      heatScale, preScale, lowBetter, warnings: [...new Set(W)]
+    };
+  }
+
+  /* ── Startopstilling (faste pladser) ─────────────────────────── */
+  // Returnerer pladser i rækkefølge 1..n; udgåede giver tom plads.
+  function gridSlots(R, session) {
+    return session.drivers.map((no, i) => {
+      const d = R.D[no];
+      return { slot: i + 1, no, d, empty: !!d.withdrawn };
+    });
+  }
+
+  /* ── Merge-CSV til mesterskabsberegningen ────────────────────── */
+  function mergeRows(R, stage /* 'heat' | 'prefinal' */) {
+    const sessions = stage === 'heat' ? R.heatSessions : [...R.heatSessions, ...R.preSessions];
+    const ranking = stage === 'heat' ? R.heatRanking : R.finalRanking;
+    const nCols = Math.max(8, sessions.length);
+    const head = ['Pos', 'No.', 'Name', 'Class', 'Pos Qual', ...Array.from({ length: nCols }, (_, i) => `R${i + 1}. `), 'Total points'];
+    const rows = ranking.map(d => {
+      const cells = Array.from({ length: nCols }, (_, i) => {
+        const s = sessions[i]; if (!s) return '';
+        if (!s.score) return s.drivers.includes(d.no) ? '' : '--';
+        if (!s.score[d.no]) return '--';
+        const r = s.score[d.no]; return r ? String(r.points) : '';
+      });
+      return [String(stage === 'heat' ? d.heatRank : d.finalRank), d.no, d.name, d.cls, String(d.qualPos ?? ''), ...cells, String(stage === 'heat' ? d.heatTotal : d.finalTotal)];
+    });
+    return [head, ...rows];
+  }
+  function toCSV(table) {
+    return table.map(r => r.map(c => /[",\n\r]/.test(c) ? '"' + c.replace(/"/g, '""') + '"' : c).join(',')).join('\r\n') + '\r\n';
+  }
+  const CP1252 = { 0x20AC: 0x80, 0x201A: 0x82, 0x0192: 0x83, 0x201E: 0x84, 0x2026: 0x85, 0x2020: 0x86, 0x2021: 0x87, 0x02C6: 0x88, 0x2030: 0x89, 0x0160: 0x8A, 0x2039: 0x8B, 0x0152: 0x8C, 0x017D: 0x8E, 0x2018: 0x91, 0x2019: 0x92, 0x201C: 0x93, 0x201D: 0x94, 0x2022: 0x95, 0x2013: 0x96, 0x2014: 0x97, 0x02DC: 0x98, 0x2122: 0x99, 0x0161: 0x9A, 0x203A: 0x9B, 0x0153: 0x9C, 0x017E: 0x9E, 0x0178: 0x9F };
+  function encodeCP1252(str) {
+    const out = new Uint8Array(str.length); let n = 0;
+    for (const ch of str) {
+      const c = ch.codePointAt(0);
+      out[n++] = c < 0x80 || (c >= 0xA0 && c <= 0xFF) ? c : (CP1252[c] ?? 0x3F);
+    }
+    return out.slice(0, n);
+  }
+
+  /* ── Standarder ──────────────────────────────────────────────── */
+  function defaultScales() {
+    return [
+      { id: 'orbits-low', name: 'Lavpoint (0, 2, 3, 4 …) – som Orbits', better: 'low', points: [0], beyond: { type: 'pos' },
+        status: { DQ: { type: 'resultCount', add: 1, canDrop: true }, DNF: { type: 'pos', add: 0, canDrop: true }, DNS: { type: 'pos', add: 0, canDrop: true } } }
+    ];
+  }
+  function defaultConfig(N) {
+    return { maxPerGrid: 34, qualGroups: 0, qualMerge: 'time', heatGroups: 4, matrixText: matrixToText(defaultMatrix(4)), heatsNoGroups: 3, heatDrops: 0,
+      prefinalGroups: 2, maxPerFinal: 0, heatScaleId: 'orbits-low', prefinalScaleId: 'orbits-low', tiebreak: 'qualTime' };
+  }
+
+  return { decodeBytes, parseCSV, parseOrbits, parseEntries, parseStandings, suggestRaceClasses, parseTime, fmtTime,
+    defaultMatrix, matrixToText, textToMatrix, pointsForPos, scoreRow, compute, gridSlots, mergeRows, toCSV, encodeCP1252,
+    defaultScales, defaultConfig, letter, hash32 };
+})();
+if (typeof module !== 'undefined') module.exports = GridEngine;
+</script>
+<script>/* ════════════════════════════════════════════════════════════════════
+   Brugerflade – testversion (data i browseren)
+   ════════════════════════════════════════════════════════════════════ */
+(() => {
+'use strict';
+const E = GridEngine;
+const KEY = 'gc-startgrid-ui-v2';
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const GCOL = ['--gA', '--gB', '--gC', '--gD', '--gE', '--gF', '--gG', '--gH'];
+const gColor = L => L ? `var(${GCOL[(L.charCodeAt(0) - 65) % GCOL.length]})` : 'var(--muted)';
+const chip = L => L ? `<span class="gchip" style="background:${gColor(L)}">${esc(L)}</span>` : '';
+const uid = () => 'id' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+
+/* ── Tilstand ─────────────────────────────────────────── */
+function fresh() {
+  return { version: 1, event: { name: '', timingChief: '', raceDirector: '', turn1: 'right', logoLeft: '', logoRight: '', logoFooter: '' },
+    entries: [], entriesFile: '', standings: {}, standingsFile: '', scales: E.defaultScales(), raceClasses: [], ui: { view: 'event', rcId: null, tab: 'drivers' } };
+}
+function migrate(s) {
+  const f = fresh();
+  s.event = { ...f.event, ...(s.event || {}) }; s.ui = { ...f.ui, ...(s.ui || {}) };
+  s.scales = s.scales && s.scales.length ? s.scales : f.scales;
+  (s.raceClasses || []).forEach(rc => { rc.config = { ...E.defaultConfig(0), ...(rc.config || {}) }; rc.results = rc.results || {}; rc.withdrawn = rc.withdrawn || [];
+    if (!Object.keys(rc.results).some(k => k.startsWith('Q')) && +rc.config.qualGroups <= 2) rc.config.qualGroups = 0; });
+  return s;
+}
+let S = fresh();
+let saveErr = false;
+function setSaved(t) { const el = $('#saved'); if (el) el.textContent = t; }
+function save() { saveHook(); }
+function commit() { save(); render(); }
+
+let toastT;
+function toast(msg, isErr) {
+  let el = $('.toast'); if (!el) { el = document.createElement('div'); el.className = 'toast'; document.body.appendChild(el); }
+  el.className = 'toast' + (isErr ? ' err' : ''); el.textContent = msg; el.style.display = 'block';
+  clearTimeout(toastT); toastT = setTimeout(() => el.style.display = 'none', isErr ? 7000 : 3500);
+}
+
+function applyTheme() { let t = 'dark'; try { t = localStorage.getItem('gc_theme') === 'light' ? 'light' : 'dark'; } catch (e) {} document.documentElement.dataset.theme = t; const b = $('#themeBtn'); if (b) b.textContent = t === 'light' ? '☾' : '☀'; }
+const curRC = () => S.raceClasses.find(r => r.id === S.ui.rcId);
+const RCOUNT = rc => S.entries.filter(e => rc.members.includes(e.cls) && !((rc.withdrawn || []).includes(e.no) && !Object.keys(rc.results || {}).some(k => /^Q\d+$/.test(k) && rc.results[k].rows.some(r => r.no === e.no)))).length;
+const calc = rc => E.compute(S, rc);
+
+/* ── Løbsklasser ud fra tilmeldinger ──────────────────── */
+function newRC(sug) {
+  const n = S.entries.filter(e => sug.members.includes(e.cls)).length;
+  return { id: 'rc-' + hashStr(sug.members.join('|')), name: sug.name, members: sug.members.slice(), standingsKey: sug.standingsKey || '', seed: hashStr(sug.members.join('|') + '#seed') % 1000000000,
+    withdrawn: [], config: E.defaultConfig(n), results: {} };
+}
+function syncRaceClasses() {
+  const sugg = E.suggestRaceClasses(S.entries, S.standings);
+  const untouched = S.raceClasses.every(r => !Object.keys(r.results || {}).length);
+  if (!S.raceClasses.length || untouched) {
+    // Ingen resultater endnu: byg løbsklasserne på ny ud fra forslaget, men behold opsætning for uændrede klasser
+    const old = S.raceClasses;
+    S.raceClasses = sugg.map(sg => { const o = old.find(r => r.members.join('|') === sg.members.join('|'));
+      return o ? { ...o, config: { ...o.config, qualGroups: 0 }, standingsKey: o.standingsKey && S.standings[o.standingsKey] ? o.standingsKey : sg.standingsKey } : newRC(sg); });
+    return;
+  }
+  const covered = new Set(S.raceClasses.flatMap(r => r.members));
+  for (const sg of sugg) {
+    const missing = sg.members.filter(c => !covered.has(c));
+    if (missing.length) S.raceClasses.push(newRC({ ...sg, members: missing, name: missing.length === sg.members.length ? sg.name : missing.join(' / ') }));
+  }
+  for (const rc of S.raceClasses) {
+    if (!rc.standingsKey || !S.standings[rc.standingsKey]) {
+      const sg = sugg.find(x => x.members.join('|') === rc.members.join('|'));
+      rc.standingsKey = sg && sg.standingsKey ? sg.standingsKey : (S.standings[rc.members[0]] ? rc.members[0] : rc.standingsKey);
+    }
+  }
+}
+
+/* ── Filimport ────────────────────────────────────────── */
+let pending = null;
+function pickFile(p, accept) {
+  pending = p; const inp = $('#file'); inp.value = ''; inp.accept = accept || '.csv,text/csv'; inp.click();
+}
+async function onFile(ev) {
+  const file = ev.target.files[0]; if (!file || !pending) return;
+  const p = pending; pending = null;
+  try {
+    if (p.type === 'logo') {
+      if (file.size > 600000) toast('Logoet er stort – mindre billeder (under ~300 KB) holder browserens lager let.', true);
+      const url = await new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.onerror = rej; fr.readAsDataURL(file); });
+      S.event[p.field] = url; commit(); return;
+    }
+    const text = E.decodeBytes(await file.arrayBuffer());
+    if (p.type === 'backup') {
+      const data = JSON.parse(text);
+      if (!data.version) throw new Error('Det er ikke en backupfil fra dette værktøj.');
+      if (!confirm('Erstat alle data i denne browser med backupfilen?')) return;
+      S = migrate(data); commit(); toast('Backup indlæst.'); return;
+    }
+    if (p.type === 'entries') {
+      const en = E.parseEntries(text);
+      S.entries = en; S.entriesFile = file.name; syncRaceClasses(); commit();
+      toast(`${en.length} tilmeldinger indlæst.`); return;
+    }
+    if (p.type === 'standings') {
+      const st = E.parseStandings(text);
+      const n = Object.keys(st).length; if (!n) throw new Error('Ingen klasser fundet i filen.');
+      S.standings = st; S.standingsFile = file.name; if (S.entries.length) syncRaceClasses(); commit();
+      toast(`Mesterskabsstilling for ${n} klasser indlæst.`); return;
+    }
+    if (p.type === 'result') {
+      const rc = S.raceClasses.find(r => r.id === p.rcId); const R = calc(rc);
+      const sess = [...R.qualSessions, ...R.heatSessions, ...R.preSessions, ...R.finalSessions].find(s => s.key === p.key);
+      const parsed = E.parseOrbits(text);
+      const inSess = parsed.rows.filter(r => sess.drivers.includes(r.no)).length;
+      if (sess.kind === 'qual' && !parsed.hasBest) throw new Error('Kvalifikationsfilen mangler kolonnen "Best Tm".');
+      if (parsed.rows.length && inSess / parsed.rows.length < 0.5 &&
+        !confirm(`Kun ${inSess} af ${parsed.rows.length} kørere i filen hører til "${sess.label}".\n\nEr det den rigtige fil? Importér alligevel?`)) return;
+      rc.results[p.key] = { ...parsed, file: file.name, at: new Date().toISOString() };
+      commit();
+      // Kort opsummering af afvigelser i forhold til startopstillingen
+      const R2 = calc(rc), s2 = [...R2.qualSessions, ...R2.heatSessions, ...R2.preSessions, ...R2.finalSessions].find(x => x.key === p.key);
+      const inFile = new Set(parsed.rows.map(r => r.no));
+      const notEntered = parsed.rows.filter(r => !R2.D[r.no]).map(r => '#' + r.no);
+      const extra = sess.kind === 'qual' ? [] : parsed.rows.filter(r => R2.D[r.no] && !s2.drivers.includes(r.no)).map(r => '#' + r.no);
+      const missing = sess.kind === 'qual' ? [] : s2.drivers.filter(no => !inFile.has(no) && (!s2.score || s2.score[no])).map(no => '#' + no);
+      const parts = [];
+      if (missing.length) parts.push(`${missing.length} mangler i filen (DNS): ${missing.join(', ')}`);
+      if (extra.length) parts.push(`${extra.length} stod ikke i startopstillingen (tæller): ${extra.join(', ')}`);
+      if (notEntered.length) parts.push(`${notEntered.length} ikke tilmeldt klassen (ignoreret): ${notEntered.join(', ')}`);
+      toast(`${sess.label}: ${parsed.rows.length} resultater indlæst.` + (parts.length ? ' ⚠ ' + parts.join(' · ') : ''), parts.length > 0);
+      return;
+    }
+  } catch (e) { console.error(e); toast('Kunne ikke læse filen: ' + e.message, true); }
+}
+
+function download(name, data, type) {
+  const blob = data instanceof Blob ? data : new Blob([data], { type: type || 'application/octet-stream' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+}
+
+/* ── Navigation ───────────────────────────────────────── */
+function progress(rc) {
+  let R; try { R = calc(rc); } catch (e) { return [0, 0, 0]; }
+  const st = (done, n, tot) => done ? 'done' : n > 0 ? 'half' : '';
+  return [st(R.qualDone, R.qualImported), st(R.heatsDone, R.heatsImported), st(R.preDone, R.preImported)];
+}
+function navHTML() {
+  const a = (v, label, extra = '') => `<a class="${S.ui.view === v ? 'on' : ''}" data-act="view" data-arg="${v}">${label}${extra}</a>`;
+  let h = a('event', '🏁 Løb & import') + a('scales', '🔢 Pointskalaer');
+  h += `<div class="sec">Klasser</div>`;
+  if (!S.raceClasses.length) h += `<div class="small muted" style="padding:4px 10px">Importér tilmeldinger for at se klasserne.</div>`;
+  for (const rc of S.raceClasses) {
+    const pr = progress(rc);
+    h += `<a class="${S.ui.view === 'rc' && S.ui.rcId === rc.id ? 'on' : ''}" data-act="rc" data-arg="${rc.id}">
+      <span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(rc.name)}</span>
+      <span class="n">${RCOUNT(rc)}</span><span class="steps" title="Kvalifikation · Heats · Prefinaler">${pr.map(x => `<i class="${x}"></i>`).join('')}</span></a>`;
+  }
+  return h;
+}
+
+/* ── Visning: Løb & import ────────────────────────────── */
+function turnSvg(dir) {
+  const flip = dir === 'left' ? 'transform="scale(-1,1) translate(-40,0)"' : '';
+  return `<svg width="40" height="40" viewBox="0 0 40 40"><g ${flip}><path d="M10 36 V18 Q10 8 20 8 H34" fill="none" class="road" stroke-width="6" stroke-linecap="round"/><path d="M10 36 V18 Q10 8 20 8 H34" fill="none" class="lane" stroke-width="1.2" stroke-dasharray="3 3"/><circle cx="16" cy="30" r="3" fill="#E30613"/></g></svg>`;
+}
+function viewEvent() {
+  const ev = S.event;
+  const logo = (f, label) => `<div class="card tight"><div class="row" style="justify-content:space-between"><b>${label}</b>
+     ${ev[f] ? `<button class="btn sm ghost" data-act="logoClear" data-arg="${f}">Fjern</button>` : ''}</div>
+     <div class="row" style="margin-top:8px">${ev[f] ? `<img class="logo-prev" src="${ev[f]}">` : '<span class="muted small">Intet logo</span>'}
+     <button class="btn sm" data-act="logo" data-arg="${f}">Vælg billede …</button></div></div>`;
+  const nEnt = S.entries.length, nSt = Object.keys(S.standings).length;
+  return `<h1>Løb & import</h1><div class="sub">Grundoplysninger, logoer og import af tilmeldinger og mesterskabsstilling.</div>
+  <div class="card"><h3>Løbet</h3><div class="grid2" style="margin-top:12px">
+    <div class="f">Løb (fra GridControls kalender – bruges som overskrift på PDF)<div style="padding:9px 0;font-weight:700">${esc(ev.name || '–')}</div></div>
+    <label class="f">Tidtagningschef<input type="text" data-bind="event.timingChief" value="${esc(ev.timingChief)}"></label>
+    <label class="f">Løbsleder<input type="text" data-bind="event.raceDirector" value="${esc(ev.raceDirector)}"></label>
+  </div>
+  <div style="margin-top:14px"><div class="small muted" style="margin-bottom:6px">Sving 1 – pole står altid på indersiden</div>
+  <div class="t1">${['right', 'left'].map(d => `<label class="${ev.turn1 === d ? 'on' : ''}"><input type="radio" name="t1" data-bind="event.turn1" value="${d}" ${ev.turn1 === d ? 'checked' : ''} hidden>${turnSvg(d)}<div><b>Sving 1 til ${d === 'right' ? 'højre' : 'venstre'}</b><div class="small muted">Pole i ${d === 'right' ? 'højre' : 'venstre'} spor</div></div></label>`).join('')}</div></div>
+  </div>
+  <div class="grid2">${logo('logoLeft', 'Logo venstre (fx serie)')}${logo('logoRight', 'Logo højre (fx Rotax)')}${logo('logoFooter', 'Logo i bunden (fx arrangør)')}</div>
+  <h2>Data fra GridControl</h2>
+  <div class="grid2">
+    <div class="card"><h3>Tilmeldinger</h3><div class="small muted" style="margin:4px 0 10px">Hentes automatisk fra løbets tilmeldinger (navn, klasse, startnummer fra nummerregisteret).</div>
+      ${nEnt ? `<div class="pill ok">${nEnt} kørere</div>` : '<div class="pill">Ingen tilmeldinger fundet</div>'}
+      ${APPINFO.skipped ? `<div class="small" style="margin-top:6px;color:var(--orange)">⚠ ${APPINFO.skipped} tilmeldte uden startnummer er ikke med.</div>` : ''}
+      <div style="margin-top:10px"><button class="btn pri" data-act="refresh">↻ Opdatér fra GridControl</button></div></div>
+    <div class="card"><h3>Mesterskabsstilling</h3><div class="small muted" style="margin:4px 0 10px">Hentes fra seriens mesterskabsstilling i GridControl.</div>
+      ${nSt ? `<div class="pill ok">${nSt} klasser</div>` : '<div class="pill">Ingen stilling for serien</div>'}
+      ${APPINFO.updated ? `<div class="small muted" style="margin-top:6px">Opdateret i GridControl: ${esc(APPINFO.updated)}</div>` : ''}
+      <div class="small muted" style="margin-top:6px">Hentet ${esc(APPINFO.fetchedAt || '')}</div></div>
+  </div>
+  ${S.raceClasses.length ? overviewTable() : ''}
+  <h2>Nulstil</h2>
+  <div class="card"><div class="small muted" style="margin-bottom:10px">Alt i dette modul gemmes automatisk i GridControl (Supabase) og deles med alle, der har adgang til løbet.</div>
+    <div class="row"><button class="btn danger" data-act="newEvent">Slet alle data for dette løb</button></div></div>`;
+}
+function overviewTable() {
+  const rows = S.raceClasses.map(rc => {
+    const R = calc(rc), ranked = R.drivers.filter(d => d.champ != null).length, diff = R.drivers.filter(d => d.nameDiff).length;
+    return `<tr><td><a href="#" data-act="rc" data-arg="${rc.id}">${esc(rc.name)}</a></td><td class="small">${esc(rc.standingsKey || '–')}</td>
+      <td class="num">${R.N}</td><td class="num">${ranked}</td><td class="num">${R.N - ranked}</td><td>${diff ? `<span class="pill w">${diff} navneforskelle</span>` : ''}</td></tr>`;
+  }).join('');
+  return `<h2>Klasser</h2><table class="t card" style="padding:0"><thead><tr><th>Løbsklasse</th><th>Rangeres efter</th><th class="num">Tilmeldt</th><th class="num">I mesterskab</th><th class="num">Nye</th><th></th></tr></thead><tbody>${rows}</tbody></table>`;
+}
+
+/* ── Visning: Pointskalaer ────────────────────────────── */
+const RULES = { pos: 'Point efter placering i resultatet', fixed: 'Fast antal point', resultCount: 'Antal i resultatfilen + X → point for den placering', entered: 'Antal i startopstillingen + X → point for den placering', lastClassified: 'Sidste klassificerede + X → point for den placering' };
+function viewScales() {
+  const used = new Set(S.raceClasses.flatMap(r => [r.config.heatScaleId, r.config.prefinalScaleId]));
+  return `<h1>Pointskalaer</h1><div class="sub">Skabeloner, der vælges pr. klasse for heats og prefinaler. Orbits' egen Points-kolonne bruges ikke.</div>
+  ${S.scales.map((sc, i) => {
+    const st = k => { const r = (sc.status || {})[k] || { type: 'pos' };
+      return `<tr><td><b>${k}</b></td><td><select data-bind="scales.${i}.status.${k}.type">${Object.entries(RULES).map(([v, l]) => `<option value="${v}" ${r.type === v ? 'selected' : ''}>${l}</option>`).join('')}</select></td>
+      <td>${r.type === 'fixed' ? `<input type="number" data-type="num" data-bind="scales.${i}.status.${k}.value" value="${esc(r.value ?? 0)}"> point`
+        : ['resultCount', 'entered', 'lastClassified'].includes(r.type) ? `X = <input type="number" data-type="num" data-bind="scales.${i}.status.${k}.add" value="${esc(r.add ?? 0)}">` : ''}</td>
+      <td><label class="small"><input type="checkbox" data-type="bool" data-bind="scales.${i}.status.${k}.canDrop" ${r.canDrop !== false ? 'checked' : ''}> må fratrækkes</label></td></tr>`; };
+    const b = sc.beyond || { type: 'pos' };
+    return `<div class="card"><div class="row"><input type="text" data-bind="scales.${i}.name" value="${esc(sc.name)}" style="flex:1;font-weight:700">
+      <button class="btn sm" data-act="scaleDup" data-arg="${i}">Kopiér</button>
+      <button class="btn sm" data-act="scaleDel" data-arg="${i}" ${used.has(sc.id) || S.scales.length < 2 ? 'disabled title="Bruges af en klasse"' : ''}>Slet</button></div>
+      <div class="grid2" style="margin-top:12px">
+        <label class="f">Bedst er<select data-bind="scales.${i}.better"><option value="low" ${sc.better === 'low' ? 'selected' : ''}>Færrest point</option><option value="high" ${sc.better === 'high' ? 'selected' : ''}>Flest point</option></select></label>
+        <label class="f">Placeringer ud over listen<select data-bind="scales.${i}.beyond.type">
+          <option value="pos" ${b.type === 'pos' ? 'selected' : ''}>Point = placering</option><option value="fixed" ${b.type === 'fixed' ? 'selected' : ''}>Fast antal point</option><option value="last" ${b.type === 'last' ? 'selected' : ''}>Samme som sidste i listen</option></select></label>
+        ${b.type === 'fixed' ? `<label class="f">Fast antal<input type="number" data-type="num" data-bind="scales.${i}.beyond.value" value="${esc(b.value ?? 0)}"></label>` : ''}
+      </div>
+      <label class="f" style="margin-top:10px">Point pr. placering (1., 2., 3. …) adskilt med komma
+        <input type="text" class="scale-pts mono" data-type="list" data-bind="scales.${i}.points" value="${esc((sc.points || []).join(', '))}"></label>
+      <div class="small muted" style="margin-top:4px">Eksempel: ${[1, 2, 3, 4, 5, 10, 20].map(p => `${p}. = ${E.pointsForPos(sc, p)}`).join(' · ')}</div>
+      <table class="t" style="margin-top:12px"><thead><tr><th>Status</th><th>Regel</th><th></th><th>Fratræk</th></tr></thead><tbody>${['DQ', 'DNF', 'DNS'].map(st).join('')}</tbody></table>
+      <div class="small muted" style="margin-top:6px">En kører, der står i startopstillingen men mangler i Orbits-filen, behandles som DNS.</div></div>`;
+  }).join('')}
+  <button class="btn pri" data-act="scaleNew">+ Ny pointskala</button>`;
+}
+
+/* ── Visning: Klasse ──────────────────────────────────── */
+const TABS = [['drivers', 'Kørere'], ['setup', 'Opsætning'], ['qual', 'Kvalifikation'], ['heats', 'Heats'], ['pre', 'Prefinaler'], ['final', 'Finaler'], ['points', 'Pointtabel']];
+function viewRC() {
+  const rc = curRC(); if (!rc) { S.ui.view = 'event'; return viewEvent(); }
+  let R; try { R = calc(rc); } catch (e) { console.error(e); return `<div class="warn err">Fejl i beregningen: ${esc(e.message)}</div>`; }
+  const badge = { qual: [R.qualImported, R.qualSessions.length], heats: [R.heatsImported, R.heatSessions.length], pre: [R.preImported, R.preSessions.length] };
+  const tabs = TABS.map(([k, l]) => { const b = badge[k];
+    return `<a class="${S.ui.tab === k ? 'on' : ''}" data-act="tab" data-arg="${k}">${l}${b ? `<span class="b ${b[0] === b[1] ? 'done' : ''}">${b[0]}/${b[1]}</span>` : ''}</a>`; }).join('');
+  const known = new Set([...R.qualSessions, ...R.heatSessions, ...R.preSessions, ...R.finalSessions].map(s => s.key));
+  const orphans = Object.keys(rc.results).filter(k => !known.has(k));
+  const warn = warnBox(rc, R, orphans);
+  const body = { drivers: tabDrivers, setup: tabSetup, qual: tabQual, heats: tabHeats, pre: tabPre, final: tabFinal, points: tabPoints }[S.ui.tab] || tabDrivers;
+  return `<h1>${esc(rc.name)}</h1><div class="sub">${R.N} kørere · maks. ${R.max} pr. startopstilling${R.fMax !== R.max ? ` (finale ${R.fMax})` : ''} · ${R.grouped ? `${R.G} heatgrupper` : 'ingen grupper'} · rangeres efter ${esc(rc.standingsKey || '(ingen stilling)')}</div>
+    <div class="tabs">${tabs}</div>${warn}${body(rc, R)}`;
+}
+
+function warnBox(rc, R, orphans) {
+  const ack = new Set(rc.ack || []);
+  const open = R.warnings.filter(w => !ack.has(w)), done = R.warnings.filter(w => ack.has(w));
+  if (!open.length && !done.length && !orphans.length) return '';
+  const LIM = 6, showAll = S.ui.warnAll, list = showAll ? open : open.slice(0, LIM);
+  const item = (w, isAck) => `<li style="display:flex;gap:8px;align-items:baseline"><span style="flex:1;${isAck ? 'color:var(--dim)' : ''}">${esc(w)}</span>
+    <a href="#" class="small" data-act="${isAck ? 'unack' : 'ack'}" data-arg="${esc(w)}">${isAck ? 'Fortryd' : '✓ Kvittér'}</a></li>`;
+  if (!open.length && !orphans.length) return `<div class="row small muted" style="margin-bottom:12px">✓ ${done.length} kvitterede bemærkninger
+    <a href="#" data-act="showAck">${S.ui.showAck ? 'Skjul' : 'Vis'}</a></div>${S.ui.showAck ? `<div class="warn acked"><ul>${done.map(w => item(w, true)).join('')}</ul></div>` : ''}`;
+  return `<div class="warn"><div class="row"><b style="flex:1">Bemærk – ${open.length + orphans.length} ${open.length + orphans.length === 1 ? 'punkt' : 'punkter'}</b>
+      ${open.length > 1 ? '<button class="btn sm" data-act="ackAll">✓ Kvittér alle</button>' : ''}
+      ${done.length ? `<a href="#" class="small" data-act="showAck">${S.ui.showAck ? 'Skjul' : 'Vis'} ${done.length} kvitterede</a>` : ''}</div>
+    <ul>${list.map(w => item(w, false)).join('')}
+    ${orphans.map(k => `<li>Importeret resultat "${esc(k)}" (${esc(rc.results[k].file)}) passer ikke til den nuværende opsætning. <a href="#" data-act="delRes" data-arg="${esc(k)}">Slet</a></li>`).join('')}
+    ${S.ui.showAck ? done.map(w => item(w, true)).join('') : ''}</ul>
+    ${open.length > LIM ? `<a href="#" class="small" data-act="warnAll">${showAll ? 'Vis færre' : `Vis alle ${open.length}`}</a>` : ''}</div>`;
+}
+function tabDrivers(rc, R) {
+  const row = (d, rank, gone) => `<tr class="${d.withdrawn ? 'wd' : ''}"><td class="num">${gone ? '' : rank}</td><td class="num"><b>${esc(d.no)}</b></td>
+    <td>${esc(d.name)}${d.nameDiff ? ` <span class="pill w" title="Navn i mesterskabsstillingen">≠ ${esc(d.champName)}</span>` : ''}</td>
+    <td class="small">${rc.members.length > 1 ? esc(d.cls) : ''}</td><td class="num">${d.champ ?? '<span class="pill">Ny – lodtrukket</span>'}</td>
+    <td class="c">${!gone && R.qualSessions.length > 1 ? d.qualGroup : ''}</td>
+    <td class="small" style="text-decoration:none">${gone ? '<span class="pill e">Fjernet fra alt</span>' : ''}</td>
+    <td class="c" style="text-decoration:none">${d.hasQual ? '<span class="small muted" title="Har kørt kvalifikation – mangler han i et heat, er han DNS">kørt kval</span>' : `<input type="checkbox" data-act="withdraw" data-arg="${esc(d.no)}" ${d.withdrawn ? 'checked' : ''}>`}</td></tr>`;
+  const rows = R.champOrder.map(d => row(d, d.seedRank, false)).join('') + R.removed.map(d => row(d, '', true)).join('');
+  return `<div class="note"><b>Udgået</b> bruges før kvalifikationen: køreren fjernes helt – han kommer ikke i nogen grupper eller startopstillinger, og grupperne laves uden ham.
+    Efter kvalifikationen er man bare DNS: mangler en kører i en Orbits-fil, får han DNS i det løb.</div>
+  <div class="row" style="margin-bottom:10px"><button class="btn sm" data-act="reseed">🎲 Ny lodtrækning for nye kørere</button>
+    <span class="small muted">${R.N} kørere med${R.removed.length ? ` · ${R.removed.length} udgået og fjernet` : ''}</span></div>
+  <table class="t"><thead><tr><th class="num">#</th><th class="num">Nr.</th><th>Navn</th><th>${rc.members.length > 1 ? 'Klasse' : ''}</th><th class="num">Mesterskab</th><th class="c">${R.qualSessions.length > 1 ? 'Kval-grp' : ''}</th><th></th><th class="c">Udgået</th></tr></thead><tbody>${rows}</tbody></table>`;
+}
+function tabSetup(rc, R) {
+  const c = rc.config, b = k => `rc.config.${k}`;
+  const scaleOpts = sel => S.scales.map(s => `<option value="${s.id}" ${s.id === sel ? 'selected' : ''}>${esc(s.name)}</option>`).join('');
+  const allCls = [...new Set(S.entries.map(e => e.cls))];
+  return `<div class="card"><h3>Klasse</h3><div class="grid2" style="margin-top:12px">
+    <label class="f">Navn<input type="text" data-bind="rc.name" value="${esc(rc.name)}"></label>
+    <label class="f">Rangeres efter mesterskab<select data-bind="rc.standingsKey"><option value="">(ingen – alle lodtrækkes)</option>${Object.keys(S.standings).map(k => `<option ${k === rc.standingsKey ? 'selected' : ''}>${esc(k)}</option>`).join('')}</select></label>
+  </div><div class="small muted" style="margin:12px 0 6px">Tilmeldingsklasser, der kører sammen på banen</div>
+  <div class="row">${allCls.map(cl => { const other = S.raceClasses.find(r => r !== rc && r.members.includes(cl));
+    return `<label class="pill ${rc.members.includes(cl) ? 'on' : ''}" style="padding:6px 11px;cursor:pointer"><input type="checkbox" data-act="member" data-arg="${esc(cl)}" ${rc.members.includes(cl) ? 'checked' : ''} style="margin-right:5px">${esc(cl)}${other && !rc.members.includes(cl) && other.name !== cl ? ' <span style="opacity:.6">(i ' + esc(other.name) + ')</span>' : ''}</label>`; }).join('')}</div>
+  </div>
+  <div class="card"><h3>Startopstillinger og grupper</h3><div class="grid2" style="margin-top:12px">
+    <label class="f">Maks. kørere pr. startopstilling<input type="number" data-type="num" min="2" data-bind="${b('maxPerGrid')}" value="${c.maxPerGrid}"></label>
+    <label class="f">Maks. kørere pr. finale<input type="number" data-type="num" min="0" data-bind="${b('maxPerFinal')}" value="${+c.maxPerFinal > 0 ? c.maxPerFinal : ''}" placeholder="Samme som startopstilling" style="width:auto"></label>
+    <label class="f">Antal kvalifikationsgrupper<select data-type="num" data-bind="${b('qualGroups')}"><option value="0" ${!(+c.qualGroups > 0) ? 'selected' : ''}>Automatisk – ${R.qgAuto} ${R.qgAuto === 1 ? 'gruppe' : 'grupper'} ved ${R.N} kørere</option>${[1, 2, 3, 4, 5, 6, 7, 8].map(n => `<option value="${n}" ${+c.qualGroups === n ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
+    
+    <label class="f">Kvalifikationsgrupper lægges sammen<select data-bind="${b('qualMerge')}"><option value="time" ${c.qualMerge === 'time' ? 'selected' : ''}>Efter tid (hurtigst forrest)</option><option value="interleave" ${c.qualMerge === 'interleave' ? 'selected' : ''}>Flettes efter placering</option></select></label>
+  </div>
+  <div class="note" style="margin-top:12px">${R.N} kørere ${R.grouped ? `er flere end ${R.max} → <b>heats køres i grupper</b>, prefinaler i grupper og der laves Finale A/B.` : `er højst ${R.max} → <b>ingen grupper</b>: alle kører sammen i heats, én prefinale og én finale.`}</div>
+  ${R.grouped ? `<div class="grid2">
+    <label class="f">Antal heatgrupper<input type="number" data-type="num" min="2" data-bind="${b('heatGroups')}" value="${c.heatGroups}"></label>
+    <label class="f">Antal prefinalegrupper<input type="number" data-type="num" min="2" data-bind="${b('prefinalGroups')}" value="${c.prefinalGroups}"></label></div>
+    <label class="f" style="margin-top:12px">Heatmatrix – én linje pr. heat, grupper der kører sammen adskilt med komma
+      <textarea rows="${Math.max(3, (c.matrixText || '').split('\n').length)}" data-bind="${b('matrixText')}">${esc(c.matrixText)}</textarea></label>
+    <div class="row" style="margin-top:6px"><span class="small muted">Forslag hvor alle grupper møder hinanden:</span>
+      <button class="btn sm" data-act="matrix">Indsæt forslag for ${R.G} grupper</button></div>`
+    : `<label class="f" style="margin-top:4px">Antal heats<input type="number" data-type="num" min="1" data-bind="${b('heatsNoGroups')}" value="${c.heatsNoGroups}"></label>`}
+  </div>
+  <div class="card"><h3>Point</h3><div class="grid2" style="margin-top:12px">
+    <label class="f">Pointskala – heats<select data-bind="${b('heatScaleId')}">${scaleOpts(c.heatScaleId)}</select></label>
+    <label class="f">Pointskala – prefinaler<select data-bind="${b('prefinalScaleId')}">${scaleOpts(c.prefinalScaleId)}</select></label>
+    <label class="f">Antal heats der fratrækkes<input type="number" data-type="num" min="0" data-bind="${b('heatDrops')}" value="${c.heatDrops}"></label>
+    <label class="f">Ved pointlighed<select data-bind="${b('tiebreak')}">
+      <option value="qualTime" ${c.tiebreak !== 'lastHeat' ? 'selected' : ''}>Hurtigste kvalifikationstid</option>
+      <option value="lastHeat" ${c.tiebreak === 'lastHeat' ? 'selected' : ''} ${R.grouped ? 'disabled' : ''}>Placering i sidst kørte heat${R.grouped ? ' (kun uden grupper)' : ''}</option></select></label>
+  </div></div>
+  <div class="row"><span style="flex:1"></span><button class="btn sm danger" data-act="rcDelete">Slet løbsklasse</button></div>`;
+}
+
+/* Sessionskort */
+function miniGrid(R, s, infoFn) {
+  const right = S.event.turn1 !== 'left', slots = E.gridSlots(R, s);
+  let h = '<div class="mini">';
+  for (let i = 0; i < slots.length; i += 2) {
+    const inside = slots[i], outside = slots[i + 1];
+    const cell = (x, isIn) => !x ? '<div></div>' : `<div class="s ${isIn ? 'in' : 'off'} ${x.empty ? 'empty' : ''}"><span class="p">${x.slot}</span>${x.empty ? '<span class="nm muted">(udgået)</span>' : `<span class="k">${esc(x.no)}</span><span class="nm">${esc(x.d.name)}</span>${infoFn ? infoFn(x.d) : ''}`}</div>`;
+    h += right ? cell(outside, false) + cell(inside, true) : cell(inside, true) + cell(outside, false);
+  }
+  return h + '</div>';
+}
+function resultRows(rc, R, s) {
+  const res = rc.results[s.key]; if (!res) return [];
+  const inSess = no => s.kind === 'qual' || s.score ? !!R.D[no] : s.drivers.includes(no);
+  const out = res.rows.filter(r => inSess(r.no)).map(r => ({ r, d: R.D[r.no], sc: s.score && s.score[r.no] }));
+  if (s.kind !== 'qual') s.drivers.filter(no => !res.rows.some(r => r.no === no) && (!s.score || s.score[no]))
+    .forEach(no => out.push({ r: { no, status: 'DNS', comment: '' }, d: R.D[no], sc: s.score && s.score[no], missing: true }));
+  return out;
+}
+const posLabel = x => x.r.status === 'OK' ? String(x.r.pos) : x.r.status;
+function resultTable(rc, R, s) {
+  const res = rc.results[s.key], rows = resultRows(rc, R, s), pts = rows.some(x => x.sc);
+  return `<table class="t small"><thead><tr><th class="num">Pl.</th><th class="num">Nr.</th><th>Navn</th>${pts ? '<th class="num">Point</th>' : ''}<th class="num">Bedste</th><th>Bemærkning</th></tr></thead><tbody>
+    ${rows.map(x => `<tr><td class="num">${x.r.status === 'OK' ? x.r.pos : `<span class="pill ${x.r.status === 'DQ' ? 'e' : 'w'}">${x.r.status}</span>`}</td><td class="num"><b>${esc(x.r.no)}</b></td><td>${esc(x.d.name)}</td>${pts ? `<td class="num"><b>${x.sc ? x.sc.points : ''}</b></td>` : ''}
+      <td class="num mono">${x.r.bestMs != null ? E.fmtTime(x.r.bestMs) : ''}</td><td class="small muted">${x.missing ? 'Ikke i Orbits-filen – behandlet som DNS' : esc(x.r.comment || '')}</td></tr>`).join('')}</tbody></table>
+    <div class="small muted" style="margin-top:6px">${esc(res.file)} · ${new Date(res.at).toLocaleString('da-DK')}</div>`;
+}
+function sessionCard(rc, R, s, opts = {}) {
+  const res = rc.results[s.key], open = S.ui.open === s.key;
+  const ready = s.drivers.length > 0;
+  return `<div class="card sess"><div class="hd">${s.groups ? s.groups.map(chip).join('') : ''}<h3 title="${esc(s.label)}">${esc(s.kind === 'heat' && s.groups ? 'Heat ' + s.round : s.label)}</h3>
+      ${res ? '<span class="pill ok">Resultat importeret</span>' : ''}<span class="small muted">${s.drivers.length} kørere</span></div>
+    ${ready ? miniGrid(R, s, opts.info) : `<div class="small muted">${esc(opts.waiting || 'Afventer')}</div>`}
+    ${ready && opts.print !== false ? `<div class="row">${printButtons('printGrid', s.key)}</div>` : ''}
+    <div class="row">
+      ${opts.importable !== false ? `<button class="btn sm ${res ? '' : 'pri'}" data-act="importRes" data-arg="${esc(s.key)}" ${ready ? '' : 'disabled'}>${res ? 'Importér igen …' : '⬆ Importér Orbits-resultat …'}</button>` : ''}
+      ${res ? `<button class="btn sm" data-act="printResult" data-arg="${esc(s.key)}">🖨 Resultat (PDF)</button><button class="btn sm ghost" data-act="toggle" data-arg="${esc(s.key)}">${open ? 'Skjul resultat' : 'Vis resultat'}</button><button class="btn sm ghost" data-act="delRes" data-arg="${esc(s.key)}" title="Slet importeret resultat">✕</button>` : ''}</div>
+    ${res && open ? resultTable(rc, R, s) : ''}</div>`;
+}
+
+function tabQual(rc, R) {
+  const cards = R.qualSessions.map(s => {
+    const res = rc.results[s.key];
+    const list = s.drivers.map((no, i) => { const d = R.D[no]; return `<tr class="${d.withdrawn ? 'wd' : ''}"><td class="num">${i + 1}</td><td class="num"><b>${esc(no)}</b></td><td>${esc(d.name)}</td><td class="num small">${d.champ ? 'Mesterskab ' + d.champ : 'Ny'}</td></tr>`; }).join('');
+    return `<div class="card sess"><div class="hd"><h3>${esc(s.label)}</h3>${res ? `<span class="pill ok">${res.rows.length} resultater</span>` : ''}<span class="small muted">${s.drivers.length} kørere</span></div>
+      <table class="t small"><tbody>${list}</tbody></table>
+      <div class="row"><button class="btn sm" data-act="printQualList" data-arg="${esc(s.key)}">🖨 Gruppeliste (PDF)</button>
+        <button class="btn sm ${res ? '' : 'pri'}" data-act="importRes" data-arg="${esc(s.key)}">${res ? 'Importér igen …' : '⬆ Importér Orbits-resultat …'}</button>
+        ${res ? `<button class="btn sm" data-act="printResult" data-arg="${esc(s.key)}">🖨 Resultat (PDF)</button><button class="btn sm ghost" data-act="delRes" data-arg="${esc(s.key)}">✕</button>` : ''}</div>
+      ${res ? `<div class="small muted">${esc(res.file)}</div>` : ''}</div>`;
+  }).join('');
+  let merged = '';
+  if (R.qualOrder.length) {
+    merged = `<h2>Samlet kvalifikation ${R.qualDone ? '' : '<span class="pill w">ikke alle grupper importeret</span>'}</h2>
+    <div class="small muted" style="margin-bottom:8px">${R.qualSessions.length > 1 ? (rc.config.qualMerge === 'interleave' ? 'Flettet efter placering – gruppen med hurtigste 1\'er får 1, ' + (R.qualSessions.length + 1) + ', …' : 'Lagt sammen efter tid.') : ''} ${R.grouped ? `Heatgrupper fordeles på skift: 1→A, 2→B …` : ''}</div>
+    <table class="t"><thead><tr><th class="num">Pl.</th><th class="num">Nr.</th><th>Navn</th>${R.qualSessions.length > 1 ? '<th class="c">Kval-grp</th>' : ''}<th class="num">Tid</th><th>Status</th>${R.grouped ? '<th class="c">Heatgruppe</th>' : ''}</tr></thead><tbody>
+    ${R.qualOrder.map(d => `<tr class="${d.withdrawn ? 'wd' : ''}"><td class="num">${d.qualPos}</td><td class="num"><b>${esc(d.no)}</b></td><td>${esc(d.name)}</td>${R.qualSessions.length > 1 ? `<td class="c">${d.qualMoved ? `<span class="pill w" title="Sat i gruppe ${d.qualGroup}, kørte i gruppe ${d.qualMoved}">${d.qualGroup} → ${d.qualMoved}</span>` : d.qualGroup}</td>` : ''}
+      <td class="num mono">${d.qualMs != null ? E.fmtTime(d.qualMs) : d.qualRawMs != null ? `<span class="drop">${E.fmtTime(d.qualRawMs)}</span>` : ''}</td>
+      <td>${d.qualStatus && d.qualStatus !== 'OK' ? `<span class="pill ${d.qualStatus === 'DQ' ? 'e' : 'w'}">${d.qualStatus}</span>` : ''}</td>${R.grouped ? `<td class="c">${chip(d.heatGroup)}</td>` : ''}</tr>`).join('')}</tbody></table>`;
+  }
+  return `<div class="note">Grupperne er fordelt på skift ud fra mesterskabsstillingen (1→grp 1, 2→grp 2 …). Importér Orbits-resultatet for hver gruppe.</div><div class="cards">${cards}</div>${merged}`;
+}
+
+function heatInfo(d) { return `<span class="small muted">K${d.qualPos ?? '–'}</span>`; }
+function tabHeats(rc, R) {
+  if (!R.qualOrder.length) return `<div class="empty-state">Importér kvalifikationen først – heatopstillingerne laves ud fra den.</div>`;
+  const cards = R.heatSessions.map(s => sessionCard(rc, R, s, { info: heatInfo })).join('');
+  return `<div class="row" style="margin-bottom:12px">${printButtons('printAll', 'heat', 'Alle heats:', '')}
+    ${!R.qualDone ? '<span class="pill w">Kvalifikationen er ikke komplet</span>' : ''}</div>
+    <div class="cards">${cards}</div>${R.heatsImported ? standingsBlock(rc, R, 'heat') : ''}`;
+}
+function standingsBlock(rc, R, stage) {
+  const sess = stage === 'heat' ? R.heatSessions : [...R.heatSessions, ...R.preSessions];
+  const rank = stage === 'heat' ? R.heatRanking : R.finalRanking;
+  const done = stage === 'heat' ? R.heatsDone : R.preDone;
+  const tot = d => stage === 'heat' ? d.heatTotal : d.finalTotal, tie = d => stage === 'heat' ? d.heatTie : d.finalTie;
+  const head = sess.map(s => `<th class="c" title="${esc(s.label)}">${esc(s.short)}</th>`).join('');
+  const rows = rank.map(d => `<tr class="${tie(d) ? 'tie' : ''}"><td class="num">${stage === 'heat' ? d.heatRank : d.finalRank}</td><td class="num"><b>${esc(d.no)}</b></td><td>${esc(d.name)}</td>
+    <td class="num">${d.qualPos}</td>${sess.map(s => { const r = s.score && s.score[d.no]; if (!r) return s.score || !s.drivers.includes(d.no) ? '<td class="c dim">--</td>' : '<td class="c dim">·</td>';
+      return `<td class="c ${d.dropped.includes(r) ? 'drop' : ''}" title="${esc(r.label)}">${r.points}${r.status !== 'OK' ? `<sup class="muted">${r.status}</sup>` : ''}</td>`; }).join('')}
+    <td class="num"><b>${tot(d)}</b></td><td class="small muted">${tie(d) ? tieText(rc, R, d, stage) : ''}</td></tr>`).join('');
+  const nm = stage === 'heat' ? 'Heat' : 'Prefinale';
+  return `<h2>${stage === 'heat' ? 'Samlet heatresultat' : 'Samlet efter heats + prefinaler'} ${done ? '' : '<span class="pill w">ikke alle importeret</span>'}</h2>
+  <div class="row" style="margin-bottom:10px"><button class="btn" data-act="printPoints" data-arg="${stage}">🖨 Pointtabel (PDF)</button>
+    <button class="btn" data-act="csv" data-arg="${stage}">⬇ ${esc(csvName(rc, stage))}</button>
+    <span class="small muted">Gul = pointlighed (${R.grouped || rc.config.tiebreak !== 'lastHeat' ? 'afgjort på kvalifikationstid' : 'afgjort på sidste ' + nm.toLowerCase()})</span></div>
+  <div style="overflow:auto"><table class="t"><thead><tr><th class="num">Pl.</th><th class="num">Nr.</th><th>Navn</th><th class="num">Kval</th>${head}<th class="num">Total</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`;
+}
+function tieText(rc, R, d, stage) {
+  if (!R.grouped && rc.config.tiebreak === 'lastHeat') { const s = stage === 'heat' ? R.heatSessions.filter(x => x.score).pop() : R.preSessions.filter(x => x.score).pop(); const r = s && s.score[d.no]; return r ? `${s.short}: ${r.label}` : ''; }
+  return d.qualMs != null ? 'Kval ' + E.fmtTime(d.qualMs) : 'ingen kvaltid';
+}
+function tbLine(rc, R, d, stage) {
+  if (!R.grouped && rc.config.tiebreak === 'lastHeat') {
+    const s = stage === 'pre' ? R.heatSessions.filter(x => x.score).pop() : R.preSessions.filter(x => x.score).pop();
+    const r = s && s.score[d.no]; return `Sidste ${stage === 'pre' ? 'heat' : 'prefinale'} <b>${r ? r.label : '–'}</b>`;
+  }
+  return `Kval <b>${d.qualPos ?? '–'}</b>${d.qualMs != null ? ' · ' + E.fmtTime(d.qualMs) : ''}`;
+}
+
+function tabPre(rc, R) {
+  if (!R.heatsImported) return `<div class="empty-state">Importér heats først – prefinaleopstillingerne laves ud fra det samlede heatresultat.</div>`;
+  const cards = R.preSessions.map(s => sessionCard(rc, R, s, { info: d => `<span class="small muted">${d.heatTotal}p</span>` })).join('');
+  return `${R.heatsDone ? '' : '<div class="warn">Ikke alle heats er importeret endnu – opstillingerne kan ændre sig.</div>'}
+    <div class="row" style="margin-bottom:12px">${printButtons('printAll', 'pre', 'Alle prefinaler:', '')}</div>
+    <div class="cards">${cards}</div>${R.preImported ? standingsBlock(rc, R, 'prefinal') : ''}`;
+}
+function tabFinal(rc, R) {
+  if (!R.preImported) return `<div class="empty-state">Importér prefinalerne først – finaleopstillingerne laves ud fra heats + prefinaler.</div>`;
+  const cards = R.finalSessions.map(s => sessionCard(rc, R, s, { info: d => `<span class="small muted">${d.finalTotal}p</span>` })).join('');
+  const imported = R.finalSessions.filter(s => rc.results[s.key]);
+  let combined = '';
+  if (imported.length) {
+    const rows = finalCombinedRows(rc, R);
+    combined = `<h2>Samlet finaleresultat ${imported.length < R.finalSessions.length ? '<span class="pill w">ikke alle finaler importeret</span>' : ''}</h2>
+      <div class="row" style="margin-bottom:10px"><button class="btn" data-act="printFinalAll">🖨 Samlet finaleresultat (PDF)</button>
+      <span class="small muted">${R.finalSessions.length > 1 ? 'Finale A først, derefter Finale B' + (R.finalSessions.length > 2 ? ' osv.' : '') + '.' : ''}</span></div>
+      <table class="t"><thead><tr><th class="num">Samlet</th>${R.finalSessions.length > 1 ? '<th>Finale</th>' : ''}<th class="num">Pl.</th><th class="num">Nr.</th><th>Navn</th><th class="num">Bedste</th><th>Bemærkning</th></tr></thead><tbody>
+      ${rows.map(x => `<tr><td class="num"><b>${x.overall}</b></td>${R.finalSessions.length > 1 ? `<td>${esc(x.s.label.replace('Finale ', ''))}</td>` : ''}<td class="num">${x.r.status === 'OK' ? x.r.pos : `<span class="pill ${x.r.status === 'DQ' ? 'e' : 'w'}">${x.r.status}</span>`}</td>
+        <td class="num"><b>${esc(x.r.no)}</b></td><td>${esc(x.d.name)}</td><td class="num mono">${x.r.bestMs != null ? E.fmtTime(x.r.bestMs) : ''}</td><td class="small muted">${x.missing ? 'Ikke i Orbits-filen' : esc(x.r.comment || '')}</td></tr>`).join('')}</tbody></table>`;
+  }
+  return `${R.preDone ? '' : '<div class="warn">Ikke alle prefinaler er importeret endnu – opstillingerne kan ændre sig.</div>'}
+    <div class="row" style="margin-bottom:12px">${printButtons('printAll', 'final', 'Alle finaler:', '')}</div><div class="cards">${cards}</div>${combined}`;
+}
+function finalCombinedRows(rc, R) {
+  let n = 0; const out = [];
+  for (const s of R.finalSessions) for (const x of resultRows(rc, R, s)) out.push({ ...x, s, overall: ++n });
+  return out;
+}
+function tabPoints(rc, R) {
+  if (!R.heatsImported) return `<div class="empty-state">Der er ingen heatresultater endnu.</div>`;
+  return R.preImported ? standingsBlock(rc, R, 'prefinal') : standingsBlock(rc, R, 'heat');
+}
+
+/* ── Print / PDF ──────────────────────────────────────── */
+function sheetHead(cls, ses, meta) {
+  const ev = S.event;
+  return `<div class="sh-head"><div>${ev.logoLeft ? `<img src="${ev.logoLeft}">` : ''}</div><div class="sh-title">${esc(ev.name || 'Startopstilling')}</div><div class="r">${ev.logoRight ? `<img src="${ev.logoRight}">` : ''}</div></div>
+    <div class="sh-band"><div class="cls">${esc(cls)}</div><div class="ses">${esc(ses)}</div>${meta ? `<div class="meta">${meta}</div>` : ''}</div>`;
+}
+function sheetFoot() {
+  const ev = S.event, now = new Date();
+  return `<div class="sh-foot"><div><div><span class="lbl">Tidtagningschef</span>${esc(ev.timingChief)}</div><div><span class="lbl">Løbsleder</span>${esc(ev.raceDirector)}</div></div>
+    <div>${ev.logoFooter ? `<img src="${ev.logoFooter}">` : ''}</div>
+    <div class="r"><span class="lbl">Printet</span>${now.toLocaleDateString('da-DK')} ${now.toLocaleTimeString('da-DK', { hour: '2-digit', minute: '2-digit' })}</div></div>`;
+}
+function gridSheet(rc, R, s, kind, flip) {
+  const slots = E.gridSlots(R, s), rows = Math.ceil(slots.length / 2);
+  const right = S.event.turn1 !== 'left'; flip = !!flip;
+  // Pole nederst = set forfra (opstillingen står foran rækkerne og kigger op igennem): spejlvendt, så siderne bytter.
+  const insideRight = flip ? !right : right;
+  const areaH = 199, colW = 88, gap = 8;
+  const rowH = Math.min(24, areaH / (rows + 0.5)), cellH = rowH * 0.9;
+  const fK = Math.min(9, cellH * 0.52), fN = Math.min(3.9, cellH * 0.27), fL = Math.min(3.1, cellH * 0.21);
+  const wrapW = colW * 2 + gap;
+  const lines = d => {
+    if (kind === 'heat') return `<span>Kval <b>${d.qualPos ?? '–'}</b></span>${d.heatGroup ? `<span>Gruppe <span class="gdot" style="background:${gColor(d.heatGroup)}">${d.heatGroup}</span></span>` : ''}`;
+    if (kind === 'pre') return `<span>Point <b>${d.heatTotal}</b></span><span>${tbLine(rc, R, d, 'pre')}</span>`;
+    return `<span>Point <b>${d.finalTotal}</b></span><span>${tbLine(rc, R, d, 'final')}</span>`;
+  };
+  let cells = '';
+  slots.forEach((x, i) => {
+    const inside = i % 2 === 0, r = Math.floor(i / 2);
+    const left = (inside === insideRight) ? colW + gap : 0;
+    const top0 = r * rowH + (inside ? 0 : rowH / 2);
+    const top = flip ? (rows + 0.5) * rowH - top0 - cellH : top0;
+    const st = `left:${left}mm;top:${top}mm;width:${colW}mm;height:${cellH}mm`;
+    if (x.empty) { cells += `<div class="gcell empty" style="${st}"><div class="pos" style="font-size:${fN * 1.1}mm">${x.slot}</div></div>`; return; }
+    cells += `<div class="gcell ${x.slot === 1 ? 'pole' : ''}" style="${st}"><div class="pos" style="font-size:${fN * 1.1}mm">${x.slot}</div>
+      <div class="kart" style="width:${fK * 2.6}mm;font-size:${fK}mm">${esc(x.no)}</div>
+      <div class="info"><div class="nm" style="font-size:${fN}mm">${esc(x.d.name)}</div><div class="ln" style="font-size:${fL}mm">${lines(x.d)}</div></div>
+      ${x.slot === 1 ? '<div class="pole-lbl">Pole</div>' : ''}</div>`;
+  });
+  const t1 = `<span class="t1i">${flip ? '' : right ? '' : '↰ '}Sving 1 ${right ? 'til højre' + (flip ? '' : ' ↱') : 'til venstre'}</span>`;
+  const dir = flip ? '<span>Set forfra – til opstilling</span>' : '<span>Kørselsretning ↑</span>';
+  const bar = `<div class="gridtop" style="${flip ? 'margin:2mm 0 0' : ''}">${insideRight ? dir + t1 : t1 + dir}</div>`;
+  const meta = `${slots.length} kørere`;
+  const grid = `<div style="position:relative;height:${(rows + 0.5) * rowH}mm">${cells}</div>`;
+  return `<div class="sheet">${sheetHead(rc.name, s.label, meta)}<div class="sh-body" style="${flip ? 'display:flex;flex-direction:column;justify-content:flex-end;padding-bottom:3mm' : ''}">
+    <div class="gridwrap" style="width:${wrapW}mm">${flip ? grid + bar : bar + grid}</div></div>${sheetFoot()}</div>`;
+}
+function pointsSheet(rc, R, stage) {
+  const sess = stage === 'heat' ? R.heatSessions : [...R.heatSessions, ...R.preSessions];
+  const rank = stage === 'heat' ? R.heatRanking : R.finalRanking;
+  const tot = d => stage === 'heat' ? d.heatTotal : d.finalTotal, tie = d => stage === 'heat' ? d.heatTie : d.finalTie;
+  const multi = rc.members.length > 1;
+  const land = sess.length + (multi ? 1 : 0) > 10;
+  const areaH = (land ? 209.5 : 296.5) - 9 - 20 - 13 - 17 - 12;
+  const perPage = Math.max(10, Math.floor(areaH / 4.6) - 1);
+  const pages = []; for (let i = 0; i < rank.length; i += perPage) pages.push(rank.slice(i, i + perPage));
+  if (!pages.length) pages.push([]);
+  const rowH = Math.min(6.4, areaH / (Math.min(rank.length, perPage) + 1)), fs = Math.min(3.4, rowH * 0.62);
+  const tb = !R.grouped && rc.config.tiebreak === 'lastHeat' ? 'placering i sidst kørte løb' : 'hurtigste kvalifikationstid';
+  const title = stage === 'heat' ? 'Pointstilling efter heats' : 'Pointstilling efter heats + prefinaler';
+  const sheets = pages.map((chunk, pi) => {
+    const body = chunk.map(d => `<tr class="${tie(d) ? 'tie' : ''}" style="height:${rowH}mm"><td>${stage === 'heat' ? d.heatRank : d.finalRank}</td><td><b>${esc(d.no)}</b></td><td class="l nm">${esc(d.name)}</td>${multi ? `<td class="l">${esc(d.cls.replace(/^Rotax\s+/i, ''))}</td>` : ''}<td>${d.qualPos ?? ''}</td>
+      ${sess.map(s => { const r = s.score && s.score[d.no]; if (!r && (s.score || !s.drivers.includes(d.no))) return '<td class="dash">--</td>'; return r ? `<td style="${d.dropped.includes(r) ? 'text-decoration:line-through;color:#9ca3af' : ''}">${r.points}</td>` : '<td></td>'; }).join('')}
+      <td class="tot">${tot(d)}</td></tr>`).join('');
+    const pg = pages.length > 1 ? ` · side ${pi + 1}/${pages.length}` : '';
+    return `<div class="sheet ${land ? 'land' : ''}">${sheetHead(rc.name, title, `${rank.length} kørere${pg}`)}
+      <div class="sh-body"><table class="pts" style="font-size:${fs}mm"><thead><tr><th>Pl.</th><th>Nr.</th><th class="l">Navn</th>${multi ? '<th class="l">Klasse</th>' : ''}<th>Kval</th>${sess.map(s => `<th>${esc(s.short)}</th>`).join('')}<th>Total</th></tr></thead><tbody>${body}</tbody></table>
+      <div class="legend">Pointlighed (gul) afgøres af ${tb}.${R.preScale && R.heatScale ? ` Heats: ${esc(R.heatScale.name)}${stage !== 'heat' ? ` · Prefinaler: ${esc(R.preScale.name)}` : ''}.` : ''}</div></div>${sheetFoot()}</div>`;
+  });
+  return { sheets, land };
+}
+function resultsSheets(rc, R, title, sections, opts = {}) {
+  const all = sections.flatMap(sec => sec.rows);
+  const has = f => all.some(x => x.r[f] != null && x.r[f] !== '');
+  const isQual = sections.some(sec => sec.s.kind === 'qual');
+  const pts = all.some(x => x.sc), multi = rc.members.length > 1, overall = !!opts.overall;
+  const cols = [];
+  if (overall) cols.push(['Samlet', x => `<b>${x.overall}</b>`, 'c']);
+  cols.push(['Pl.', x => posLabel(x), 'c'], ['Nr.', x => `<b>${esc(x.r.no)}</b>`, 'c'], ['Navn', x => esc(x.d.name), 'l nm']);
+  if (multi) cols.push(['Klasse', x => esc(String(x.d.cls || '').replace(/^Rotax\s+/i, '')), 'l']);
+  if (!isQual && has('laps')) cols.push(['Omg.', x => x.r.laps ?? '', 'c']);
+  if (!isQual && has('total')) cols.push(['Tid', x => esc(x.r.total), 'c']);
+  if (has('diff')) cols.push(['Diff', x => esc(x.r.diff), 'c']);
+  if (has('bestMs')) cols.push([isQual ? 'Bedste tid' : 'Bedste omg.', x => x.r.bestMs != null ? E.fmtTime(x.r.bestMs) : '', 'c']);
+  if (isQual && has('inLap')) cols.push(['I omg.', x => esc(x.r.inLap), 'c']);
+  if (pts) cols.push(['Point', x => x.sc ? `<b>${x.sc.points}</b>` : '', 'c']);
+  cols.push(['Bemærkning', x => x.missing ? 'Ikke i Orbits-filen' + (pts ? ' – behandlet som DNS' : '') : esc(x.r.comment || ''), 'l cm']);
+  // Sideskift ud fra den FAKTISKE højde af hver række (lange straffekommentarer fylder flere linjer),
+  // målt i en usynlig kopi af siden – så der aldrig løber rækker ned over bunden.
+  const rowHtml = it => it.sec ? `<tr class="sec"><td colspan="${cols.length}">${esc(it.sec.s.label)}${it.cont ? ' (fortsat)' : ''}</td></tr>`
+    : `<tr class="${it.r.status !== 'OK' ? 'st' : ''}">${cols.map(c => `<td class="${c[2]}">${c[1](it)}</td>`).join('')}</tr>`;
+  const headHtml = `<thead><tr>${cols.map(c => `<th class="${c[2].split(' ')[0]}">${c[0]}</th>`).join('')}</tr></thead>`;
+  const showSec = sections.length > 1;
+  const flat = sections.flatMap(sec => [...(showSec ? [{ sec }] : []), ...sec.rows]);
+  const m = measureRows(rc, title, headHtml, flat.map(rowHtml).join(''));
+  const avail = m.body - m.legend - 2; // lidt luft
+  const pages = []; let cur = [], used = m.head, lastSec = null;
+  flat.forEach((it, i) => {
+    const h = m.rows[i] || 0;
+    if (it.sec) lastSec = it.sec;
+    if (used + h > avail && cur.length) {
+      pages.push(cur); cur = []; used = m.head;
+      if (showSec && !it.sec && lastSec) { cur.push({ sec: lastSec, cont: true }); used += m.secH; }
+    }
+    cur.push(it); used += h;
+  });
+  if (cur.length) pages.push(cur);
+  if (!pages.length) pages.push([]);
+  return pages.map((items, pi) => {
+    const body = items.map(rowHtml).join('');
+    const pg = pages.length > 1 ? ` · side ${pi + 1}/${pages.length}` : '';
+    const files = sections.map(sec => rc.results[sec.s.key]).filter(Boolean);
+    return `<div class="sheet">${sheetHead(rc.name, title, `${all.length} kørere${pg}`)}<div class="sh-body">
+      <table class="res">${headHtml}<tbody>${body}</tbody></table>
+      ${pi === pages.length - 1 ? `<div class="legend">Kilde: Orbits ${files.map(f => esc(f.file)).join(', ')}${pts ? ` · Point: ${esc((sections[0].s.kind === 'prefinal' ? R.preScale : R.heatScale)?.name || '')}` : ''}</div>` : ''}</div>${sheetFoot()}</div>`;
+  });
+}
+function measureRows(rc, title, headHtml, rowsHtml) {
+  const box = document.createElement('div');
+  box.style.cssText = 'position:absolute;left:-10000px;top:0;visibility:hidden';
+  box.innerHTML = `<div class="sheet">${sheetHead(rc.name, title, 'x')}<div class="sh-body"><table class="res">${headHtml}<tbody>${rowsHtml}</tbody></table><div class="legend">Kilde</div></div>${sheetFoot()}</div>`;
+  document.body.appendChild(box);
+  const body = box.querySelector('.sh-body'), tbl = box.querySelector('table');
+  const cs = getComputedStyle(body);
+  const out = { body: body.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom), head: tbl.tHead.offsetHeight,
+    legend: box.querySelector('.legend').offsetHeight + 8, rows: [...tbl.tBodies[0].rows].map(r => r.getBoundingClientRect().height), secH: 0 };
+  const sec = tbl.querySelector('tr.sec'); out.secH = sec ? sec.getBoundingClientRect().height : 26;
+  box.remove();
+  return out;
+}
+function qualListSheet(rc, R, s) {
+  const rows = s.drivers.map((no, i) => { const d = R.D[no]; return `<tr><td>${i + 1}</td><td><b>${esc(no)}</b></td><td>${esc(d.name)}</td><td>${d.champ ? d.champ + '.' : 'Ny'}</td></tr>`; }).join('');
+  return `<div class="sheet">${sheetHead(rc.name, s.label, `${s.drivers.length} kørere`)}<div class="sh-body">
+    <table class="lst"><thead><tr><th>#</th><th>Nr.</th><th>Navn</th><th>Mesterskab</th></tr></thead><tbody>${rows}</tbody></table></div>${sheetFoot()}</div>`;
+}
+let lastPreview = null;
+const fileTitle = (...parts) => parts.filter(Boolean).join(' ').replace(/\s+[–—]\s+/g, ' - ').replace(/[\\/:*?"<>|]/g, '-').replace(/\s+/g, ' ').trim();
+function openPreview(title, sheets, landscape, isGrid) {
+  $('#pageStyle').textContent = `@page{size:A4 ${landscape ? 'landscape' : 'portrait'};margin:0}`;
+  $('#preview .ttl').textContent = title;
+  $('#preview .pages').innerHTML = sheets.join('');
+  $('#preview').classList.add('open');
+  document.title = title;
+}
+function closePreview() { $('#preview').classList.remove('open'); document.title = 'Startopstilling & point – GridControl'; }
+function sessionsFor(R, kind) { return kind === 'heat' ? R.heatSessions : kind === 'pre' ? R.preSessions : R.finalSessions; }
+function kindOf(R, key) { return R.heatSessions.some(s => s.key === key) ? 'heat' : R.preSessions.some(s => s.key === key) ? 'pre' : 'final'; }
+const splitMode = a => { const i = String(a).lastIndexOf('|'); return i < 0 ? [a, 'up'] : [a.slice(0, i), a.slice(i + 1)]; };
+const modeSuffix = m => m === 'down' ? '(opstilling)' : m === 'both' ? '' : '';
+// "both": hver startopstilling to gange lige efter hinanden – først set i kørselsretningen, så til opstillingen
+function gridPages(ss, rc, R, kind, mode) { return ss.flatMap(s => mode === 'both' ? [gridSheet(rc, R, s, kind, false), gridSheet(rc, R, s, kind, true)] : [gridSheet(rc, R, s, kind, mode === 'down')]); }
+function printButtons(act, arg, label, cls) {
+  return `<span class="pbtns">${label ? `<span class="small muted">${label}</span>` : ''}<button class="btn ${cls || 'sm'}" data-act="${act}" data-arg="${esc(arg)}|up" title="Pole øverst – set i kørselsretningen">🖨 Startgrid ↑</button><button class="btn ${cls || 'sm'}" data-act="${act}" data-arg="${esc(arg)}|down" title="Pole nederst og spejlvendt – til opstillingen, der står foran rækkerne">🖨 Opstilling ↓</button><button class="btn ${cls || 'sm'}" data-act="${act}" data-arg="${esc(arg)}|both" title="Begge versioner i én PDF">🖨 Begge</button></span>`;
+}
+function csvName(rc, stage) { return `${rc.name} - ${stage === 'heat' ? 'Merge Heat' : 'Merge Prefinale'}.csv`; }
+
+/* ── Handlinger ───────────────────────────────────────── */
+const ACT = {
+  view: v => { S.ui.view = v; commit(); },
+  rc: id => { S.ui.view = 'rc'; S.ui.rcId = id; if (!S.ui.tab) S.ui.tab = 'drivers'; commit(); },
+  tab: t => { S.ui.tab = t; commit(); },
+  toggle: k => { S.ui.open = S.ui.open === k ? null : k; commit(); },
+  import: t => pickFile({ type: t }, t === 'backup' ? '.json,application/json' : '.csv,text/csv,.txt'),
+  importRes: key => pickFile({ type: 'result', rcId: curRC().id, key }),
+  logo: f => pickFile({ type: 'logo', field: f }, 'image/*'),
+  logoClear: f => { S.event[f] = ''; commit(); },
+  delRes: key => { if (confirm('Slet det importerede resultat?')) { delete curRC().results[key]; commit(); } },
+  withdraw: no => { const rc = curRC(); const set = new Set(rc.withdrawn); set.has(no) ? set.delete(no) : set.add(no); rc.withdrawn = [...set]; commit(); },
+  reseed: () => { if (confirm('Træk lod igen for kørere uden mesterskabsplacering? Kvalifikationsgrupperne kan ændre sig.')) { curRC().seed = Math.floor(Math.random() * 1e9); commit(); } },
+  member: cl => { const rc = curRC(); if (rc.members.includes(cl)) { if (rc.members.length < 2) return toast('En løbsklasse skal have mindst én tilmeldingsklasse.', true); rc.members = rc.members.filter(c => c !== cl); if (!S.raceClasses.some(r => r.members.includes(cl))) S.raceClasses.push(newRC({ name: cl, members: [cl], standingsKey: S.standings[cl] ? cl : '' })); }
+    else { S.raceClasses.forEach(r => { if (r !== rc) r.members = r.members.filter(c => c !== cl); }); S.raceClasses = S.raceClasses.filter(r => r.members.length); rc.members.push(cl); } commit(); },
+  matrix: () => { const rc = curRC(); const R = calc(rc); rc.config.matrixText = E.matrixToText(E.defaultMatrix(R.G)); commit(); },
+  rcDelete: () => { const rc = curRC(); if (!confirm(`Slet løbsklassen "${rc.name}" og alle dens importerede resultater?`)) return; S.raceClasses = S.raceClasses.filter(r => r !== rc); S.ui.view = 'event'; commit(); },
+  scaleNew: () => { S.scales.push({ ...JSON.parse(JSON.stringify(E.defaultScales()[0])), id: uid(), name: 'Ny pointskala' }); commit(); },
+  scaleDup: i => { S.scales.push({ ...JSON.parse(JSON.stringify(S.scales[i])), id: uid(), name: S.scales[i].name + ' (kopi)' }); commit(); },
+  scaleDel: i => { if (confirm('Slet pointskalaen?')) { S.scales.splice(+i, 1); commit(); } },
+  backup: () => download(`Startopstilling backup ${S.event.name || ''} ${new Date().toISOString().slice(0, 16).replace(':', '-')}.json`, JSON.stringify(S, null, 1), 'application/json'),
+  newEvent: () => { if (!confirm('Slet ALLE data (tilmeldinger, resultater, opsætning) og start forfra?\n\nTag evt. en backup først.')) return; const keep = { scales: S.scales, event: { ...S.event, name: '' } }; S = fresh(); S.scales = keep.scales; S.event = keep.event; commit(); },
+  printGrid: arg => { const [key, mode] = splitMode(arg); const rc = curRC(), R = calc(rc); const s = [...R.heatSessions, ...R.preSessions, ...R.finalSessions].find(x => x.key === key);
+    openPreview(fileTitle(S.event.name, rc.name, 'StartGrid', s.label, modeSuffix(mode)), gridPages([s], rc, R, kindOf(R, key), mode)); },
+  printAll: arg => { const [kind, mode] = splitMode(arg); const rc = curRC(), R = calc(rc); const ss = sessionsFor(R, kind).filter(s => s.drivers.length); if (!ss.length) return toast('Ingen startopstillinger endnu.', true);
+    openPreview(fileTitle(S.event.name, rc.name, 'StartGrid', kind === 'heat' ? 'Heats' : kind === 'pre' ? 'Prefinaler' : 'Finaler', modeSuffix(mode)), gridPages(ss, rc, R, kind, mode)); },
+  printResult: key => { const rc = curRC(), R = calc(rc); const s = [...R.qualSessions, ...R.heatSessions, ...R.preSessions, ...R.finalSessions].find(x => x.key === key);
+    openPreview(fileTitle(S.event.name, rc.name, 'Resultat', s.label), resultsSheets(rc, R, `Resultat – ${s.label}`, [{ s, rows: resultRows(rc, R, s) }])); },
+  printFinalAll: () => { const rc = curRC(), R = calc(rc); const rows = finalCombinedRows(rc, R);
+    const sections = R.finalSessions.filter(s => rc.results[s.key]).map(s => ({ s, rows: rows.filter(x => x.s === s) }));
+    openPreview(fileTitle(S.event.name, rc.name, 'Resultat', R.finalSessions.length > 1 ? 'Finaler samlet' : 'Finale'), resultsSheets(rc, R, R.finalSessions.length > 1 ? 'Samlet finaleresultat' : 'Resultat – Finale', sections, { overall: R.finalSessions.length > 1 })); },
+  printQualList: key => { const rc = curRC(), R = calc(rc); const s = R.qualSessions.find(x => x.key === key); openPreview(fileTitle(S.event.name, rc.name, s.label), [qualListSheet(rc, R, s)]); },
+  printPoints: stage => { const rc = curRC(), R = calc(rc); const p = pointsSheet(rc, R, stage); openPreview(fileTitle(S.event.name, rc.name, 'Resultat Pointtabel', stage === 'heat' ? 'efter heats' : 'efter prefinaler'), p.sheets, p.land); },
+  csv: stage => { const rc = curRC(), R = calc(rc); download(csvName(rc, stage), new Blob([E.encodeCP1252(E.toCSV(E.mergeRows(R, stage)))], { type: 'text/csv' })); },
+  ack: w => { const rc = curRC(); rc.ack = [...new Set([...(rc.ack || []), w])]; commit(); },
+  unack: w => { const rc = curRC(); rc.ack = (rc.ack || []).filter(x => x !== w); commit(); },
+  ackAll: () => { const rc = curRC(); rc.ack = [...new Set([...(rc.ack || []), ...calc(rc).warnings])]; commit(); },
+  showAck: () => { S.ui.showAck = !S.ui.showAck; commit(); },
+  warnAll: () => { S.ui.warnAll = !S.ui.warnAll; commit(); },
+  theme: () => { try { localStorage.setItem('gc_theme', document.documentElement.dataset.theme === 'light' ? 'dark' : 'light'); } catch (e) {} applyTheme(); },
+  closePreview: () => closePreview(),
+  print: () => window.print()
+};
+
+/* ── Binding af felter ────────────────────────────────── */
+function setBound(el) {
+  const path = el.dataset.bind.split('.');
+  let obj = path[0] === 'rc' ? curRC() : S; if (path[0] === 'rc') path.shift();
+  for (let i = 0; i < path.length - 1; i++) { const k = path[i]; if (obj[k] == null) obj[k] = {}; obj = obj[k]; }
+  const k = path[path.length - 1], t = el.dataset.type;
+  let v = el.type === 'checkbox' ? el.checked : el.value;
+  if (t === 'num') v = v === '' ? 0 : +v;
+  if (t === 'bool01') v = v === '1';
+  if (t === 'list') v = String(v).split(/[,;\s]+/).filter(x => x !== '').map(Number).filter(x => isFinite(x));
+  obj[k] = v; commit();
+}
+
+/* ── Render ───────────────────────────────────────────── */
+function render() {
+  $('#nav').innerHTML = navHTML();
+  const v = S.ui.view;
+  const scroll = $('#main').scrollTop;
+  $('#main').innerHTML = v === 'scales' ? viewScales() : v === 'rc' ? viewRC() : viewEvent();
+  $('#main').scrollTop = scroll;
+  $('#evname').textContent = S.event.name || '';
+}
+
+document.addEventListener('click', e => {
+  const el = e.target.closest('[data-act]'); if (!el) return;
+  if (el.tagName === 'INPUT' && el.type === 'checkbox') { ACT[el.dataset.act](el.dataset.arg); return; }
+  e.preventDefault(); const f = ACT[el.dataset.act]; if (f) f(el.dataset.arg);
+});
+document.addEventListener('change', e => { const el = e.target; if (el.dataset && el.dataset.bind) setBound(el); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closePreview(); });
+$('#file').addEventListener('change', onFile);
+window.addEventListener('beforeprint', () => { if (!$('#preview').classList.contains('open')) { toast('Brug knapperne "🖨 … (PDF)" for at printe startopstillinger og pointtabeller.'); } });
+/* ═══ GridControl-integration: login, løbsvalg, data fra appen, lagring i Supabase ═══ */
+const SUPABASE_URL = 'https://wqvipomhdinsglrrrzwj.supabase.co';
+const SUPABASE_ANON_KEY = 'sb_publishable_AjE2qVy8VOeclWTS45h9Ng_7aFj8wUS';
+const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, storageKey: 'gridcontrol-auth' } });
+const TBL = 'startgrid_data';
+const APPINFO = { skipped: 0, updated: '', fetchedAt: '' };
+let CTX = { session: null, me: null, events: [], evId: null, canEdit: false, app: null };
+let saved = {};            // key -> stabil JSON som sidst kendt i databasen
+let saveTimer = null, pulling = false, chan = null, pollT = null, appT = null;
+
+function hashStr(s) { let x = 5381; for (let i = 0; i < s.length; i++) x = ((x * 33) ^ s.charCodeAt(i)) >>> 0; return x; }
+function stable(v) { return JSON.stringify(v, (k, val) => val && typeof val === 'object' && !Array.isArray(val) ? Object.keys(val).sort().reduce((o, key) => (o[key] = val[key], o), {}) : val); }
+function gate(msg, html) { const g = $('#gate'); if (!msg && !html) { g.style.display = 'none'; return; } g.style.display = 'flex'; $('#gatemsg').innerHTML = html || `<div>${esc(msg)}</div>`; }
+
+function pieces() {
+  const o = {}; const e = S.event;
+  o.event = { timingChief: e.timingChief, raceDirector: e.raceDirector, turn1: e.turn1, logoLeft: e.logoLeft, logoRight: e.logoRight, logoFooter: e.logoFooter };
+  o.scales = S.scales;
+  S.raceClasses.forEach(rc => { o['rc:' + rc.id] = rc; });
+  return o;
+}
+function saveHook() {
+  try { localStorage.setItem(KEY + ':' + CTX.evId, JSON.stringify(S.ui)); } catch (e) {}
+  if (!CTX.evId || !CTX.canEdit) return;
+  setSaved('Gemmer …'); clearTimeout(saveTimer); saveTimer = setTimeout(flush, 600);
+}
+async function flush() {
+  saveTimer = null;
+  const cur = pieces(), up = [], del = [];
+  for (const [k, v] of Object.entries(cur)) { const s = stable(v); if (saved[k] !== s) up.push({ k, s, row: { event_id: String(CTX.evId), key: k, data: JSON.parse(JSON.stringify(v)), updated_by: CTX.session.user.id, updated_at: new Date().toISOString() } }); }
+  for (const k of Object.keys(saved)) if (!(k in cur) && k.startsWith('rc:')) del.push(k);
+  if (!up.length && !del.length) { setSaved('Gemt ' + new Date().toLocaleTimeString('da-DK')); return; }
+  let err = null;
+  if (up.length) { const r = await sb.from(TBL).upsert(up.map(x => x.row), { onConflict: 'event_id,key' }); err = r.error; if (!err) up.forEach(x => saved[x.k] = x.s); }
+  if (!err && del.length) { const r = await sb.from(TBL).delete().eq('event_id', String(CTX.evId)).in('key', del); err = r.error; if (!err) del.forEach(k => delete saved[k]); }
+  if (err) { console.error('startgrid_data save', err); setSaved('⚠ Ikke gemt'); toast('Kunne ikke gemme i GridControl: ' + (err.message || err) + (/relation|does not exist/.test(err.message || '') ? ' – kør startgrid.sql i Supabase først.' : ''), true); }
+  else setSaved('Gemt ' + new Date().toLocaleTimeString('da-DK', { hour: '2-digit', minute: '2-digit', second: '2-digit' }));
+}
+
+// Henter rækkerne for løbet og lægger dem ind i S (uden at overskrive lokale, endnu ikke gemte ændringer)
+async function pull(initial) {
+  if (pulling || !CTX.evId) return; if (!initial && (saveTimer || (document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)))) return;
+  pulling = true;
+  try {
+    const { data, error } = await sb.from(TBL).select('key,data').eq('event_id', String(CTX.evId));
+    if (error) { console.error('startgrid_data load', error); if (initial) { setSaved('⚠ Fejl'); toast('Kunne ikke hente data: ' + error.message + (/relation|does not exist/.test(error.message) ? ' – kør startgrid.sql i Supabase først.' : ''), true); } return; }
+    const rows = {}; (data || []).forEach(r => rows[r.key] = r.data);
+    const cur = pieces(); let changed = false;
+    for (const [k, v] of Object.entries(rows)) {
+      const s = stable(v); if (saved[k] === s) continue;
+      if (!initial && stable(cur[k]) !== saved[k] && k in cur) continue; // lokal ændring i gang – gem først
+      saved[k] = s; changed = true;
+      if (k === 'event') Object.assign(S.event, v);
+      else if (k === 'scales') S.scales = v && v.length ? v : S.scales;
+      else if (k.startsWith('rc:')) { const i = S.raceClasses.findIndex(r => 'rc:' + r.id === k); const rc = JSON.parse(JSON.stringify(v)); if (i >= 0) S.raceClasses[i] = rc; else S.raceClasses.push(rc); }
+    }
+    for (const k of Object.keys(saved)) if (!(k in rows) && k.startsWith('rc:')) { delete saved[k]; S.raceClasses = S.raceClasses.filter(r => 'rc:' + r.id !== k); changed = true; }
+    if (changed) { sortRC(); render(); }
+  } finally { pulling = false; }
+}
+function sortRC() {
+  const sugg = E.suggestRaceClasses(S.entries, S.standings), idx = rc => { const i = sugg.findIndex(x => x.members.join('|') === rc.members.join('|')); return i < 0 ? 999 : i; };
+  S.raceClasses.sort((a, b) => idx(a) - idx(b));
+}
+
+/* ── Data fra resten af GridControl ── */
+async function fetchAll(table, order, mod) {
+  let all = [], from = 0; const cols = Array.isArray(order) ? order : [order];
+  for (;;) { let q = sb.from(table).select('*'); cols.forEach(c => q = q.order(c, { ascending: true })); if (mod) q = mod(q);
+    const { data, error } = await q.range(from, from + 999); if (error) return { data: null, error }; all = all.concat(data || []); if (!data || data.length < 1000) break; from += 1000; }
+  return { data: all, error: null };
+}
+const mainRegId = sid => !sid || sid === 'karting' ? 'main' : 'main_' + sid;
+function poolKey(reg, cls) { const g = (reg && reg.numberGroups || []).find(gr => (gr.classes || []).includes(cls)); return g ? '__group_' + g.id : cls; }
+async function loadApp() {
+  const [st, prof, imp, kr, cs] = await Promise.all([
+    sb.from('app_state').select('data').eq('id', 1).maybeSingle(), fetchAll('profiles', 'id'), fetchAll('imported_users', 'id'),
+    fetchAll('kart_registers', 'register_id'), fetchAll('champ_standings', 'series_id')]);
+  if (st.error || prof.error) throw new Error((st.error || prof.error).message);
+  const users = {};
+  (prof.data || []).forEach(r => users[r.id] = { id: r.id, name: r.name || '', kartNumber: r.kart_number ?? undefined, isAdmin: !!r.is_admin, isSubAdmin: !!r.is_sub_admin, type: r.type });
+  (imp.data || []).forEach(r => users[r.id] = { id: r.id, name: r.name || '', kartNumber: r.kart_number ?? undefined });
+  const regsT = {}; (kr.data || []).forEach(r => regsT[r.register_id] = r.data);
+  const champ = {}; (cs.data || []).forEach(r => champ[r.series_id] = r.data);
+  CTX.app = { data: st.data && st.data.data || {}, users, kartRegs: regsT, champ };
+}
+function evById(id) { return (CTX.app.data.events || []).find(e => String(e.id) === String(id)); }
+async function loadEntries() {
+  const ev = evById(CTX.evId); const A = CTX.app.data;
+  const { data: rr, error } = await fetchAll('registrations', ['event_id', 'user_id', 'class'], q => q.eq('event_id', ev.id));
+  if (error) throw new Error(error.message);
+  const series = (A.raceSeries || []).find(s => s.id === ev.seriesId);
+  const regId = series && series.ownKartRegister ? 'series_' + series.id : mainRegId(series && series.sportId);
+  const reg = CTX.app.kartRegs[regId] || {};
+  const entries = []; let skipped = 0;
+  for (const r of rr || []) {
+    const u = CTX.app.users[r.user_id]; if (!u) { skipped++; continue; }
+    let no = null;
+    if (!(A.classRules && A.classRules[r.class] && A.classRules[r.class].useKartRegister === false)) {
+      const nums = (reg.numbers || {})[poolKey(reg, r.class)] || {};
+      const f = Object.entries(nums).find(([, info]) => info && info.ownerId === u.id); if (f) no = String(parseInt(f[0]));
+    }
+    if (no == null && u.kartNumber != null) no = String(u.kartNumber);
+    if (no == null || no === 'NaN') { skipped++; continue; }
+    entries.push({ name: u.name, cls: r.class, no });
+  }
+  const stand = {}; const cd = series ? CTX.app.champ[series.id] : null;
+  if (cd) for (const [cls, v] of Object.entries(cd)) { if (cls === '_updated' || !v || !v.rows) continue; stand[cls] = {}; v.rows.forEach(x => { if (x.nr != null && x.pos != null) stand[cls][String(x.nr)] = { pl: +x.pos, name: x.name || '' }; }); }
+  S.entries = entries; S.standings = stand; APPINFO.skipped = skipped; APPINFO.updated = cd && cd._updated || ''; APPINFO.fetchedAt = new Date().toLocaleTimeString('da-DK');
+  S.event.name = ev.name || '';
+}
+function needsSync() {
+  const sugg = E.suggestRaceClasses(S.entries, S.standings), cov = new Set(S.raceClasses.flatMap(r => r.members));
+  return !S.raceClasses.length || sugg.some(sg => sg.members.some(c => !cov.has(c))) || S.raceClasses.some(rc => rc.standingsKey && !S.standings[rc.standingsKey]);
+}
+async function refreshApp(manual) {
+  try { await loadApp(); await loadEntries(); if (needsSync()) { syncRaceClasses(); sortRC(); } render(); if (CTX.canEdit) saveHook(); if (manual) toast('Opdateret fra GridControl.'); }
+  catch (e) { console.error(e); toast('Kunne ikke hente fra GridControl: ' + e.message, true); }
+}
+
+/* ── Løbsvalg og start ── */
+async function openEvent(id) {
+  CTX.evId = id; const ev = evById(id); const me = CTX.me;
+  CTX.canEdit = !!(me.isAdmin || me.isSubAdmin || (ev.gridOfficials || []).includes(me.id));
+  try { localStorage.setItem('gc_selected_race', String(id)); } catch (e) {}
+  S = fresh(); saved = {}; clearTimeout(saveTimer); saveTimer = null;
+  try { const u = JSON.parse(localStorage.getItem(KEY + ':' + id)); if (u) S.ui = { ...S.ui, ...u }; } catch (e) {}
+  await loadEntries();
+  await pull(true);
+  if (needsSync()) { syncRaceClasses(); sortRC(); }
+  if (S.ui.view === 'rc' && !S.raceClasses.some(r => r.id === S.ui.rcId)) { S.ui.view = 'event'; S.ui.rcId = null; }
+  render(); if (CTX.canEdit) saveHook(); else setSaved('Skrivebeskyttet');
+  if (chan) sb.removeChannel(chan);
+  chan = sb.channel('startgrid-' + id).on('postgres_changes', { event: '*', schema: 'public', table: TBL, filter: 'event_id=eq.' + id }, () => pull(false)).subscribe();
+  clearInterval(pollT); pollT = setInterval(() => pull(false), 15000);
+  clearInterval(appT); appT = setInterval(() => refreshApp(false), 120000);
+}
+async function boot() {
+  applyTheme(); render();
+  const { data: { session } } = await sb.auth.getSession();
+  if (!session) { gate('', '<div style="font-size:18px;font-weight:700;margin-bottom:10px">Log ind i GridControl først</div><a class="btn pri" href="index.html" style="text-decoration:none">Gå til GridControl</a>'); return; }
+  CTX.session = session;
+  try {
+    await loadApp();
+    const p = CTX.app.users[session.user.id];
+    CTX.me = { id: session.user.id, isAdmin: !!(p && (p.isAdmin || p.type === 'admin')), isSubAdmin: !!(p && p.isSubAdmin) };
+    const all = CTX.app.data.events || [];
+    CTX.events = CTX.me.isAdmin || CTX.me.isSubAdmin ? all : all.filter(e => (e.gridOfficials || []).includes(CTX.me.id));
+    if (!CTX.events.length) { gate('', '<div style="font-size:18px;font-weight:700;margin-bottom:10px">Ingen adgang</div><div class="muted" style="margin-bottom:14px">Du er ikke tildelt rollen “Beregning” på nogen løb. Bed en admin om at tildele den under Officials.</div><a class="btn pri" href="index.html" style="text-decoration:none">← GridControl</a>'); return; }
+    const sel = $('#evsel'); sel.innerHTML = CTX.events.map(e => `<option value="${esc(e.id)}">${esc(e.name || ('Løb ' + e.id))}</option>`).join('');
+    let start = null; try { const st = localStorage.getItem('gc_selected_race'); start = CTX.events.find(e => String(e.id) === st); } catch (e) {}
+    start = start || CTX.events[0]; sel.value = String(start.id);
+    sel.addEventListener('change', async () => { gate('Indlæser …'); await openEvent(CTX.events.find(e => String(e.id) === sel.value).id); gate(''); });
+    await openEvent(start.id); gate('');
+    const vis = () => { if (document.visibilityState === 'visible') { pull(false); } }; document.addEventListener('visibilitychange', vis); window.addEventListener('focus', vis);
+  } catch (e) { console.error(e); gate('Kunne ikke indlæse fra GridControl: ' + e.message); }
+}
+ACT.refresh = () => refreshApp(true);
+ACT.newEvent = async () => {
+  if (!CTX.canEdit) return;
+  if (!confirm('Slet ALLE data i dette modul for løbet (opsætning, importerede resultater, bemærkninger)? Tilmeldinger og stilling i GridControl berøres ikke.')) return;
+  clearTimeout(saveTimer); saveTimer = null;
+  const { error } = await sb.from(TBL).delete().eq('event_id', String(CTX.evId));
+  if (error) return toast('Kunne ikke slette: ' + error.message, true);
+  await openEvent(CTX.evId); toast('Data for løbet er slettet.');
+};
+applyTheme(); render(); boot();
+window.__gridtest = { get state() { return S; }, calc, ACT };
+})();
+</script>
+</body>
+</html>
