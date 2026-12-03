@@ -217,7 +217,7 @@ table.lst tr:nth-child(even) td{background:#f5f5f5}
 </head>
 <body>
 <div id="app">
-  <header class="top"><span class="logo"><b>GRID</b>CONTROL</span><span class="mod">Startopstilling &amp; point</span><a class="tag" href="index.html" style="text-decoration:none">← GridControl</a><select id="evsel" style="background:var(--surface2);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:5px 8px;font:inherit;max-width:260px"></select><label id="notifwrap" class="small" style="display:flex;align-items:center;gap:5px;cursor:pointer" title="Sender notifikation og push til kørerne i klassen, når et dokument publiceres"><input type="checkbox" id="notifchk" checked> Notificér kørerne</label>
+  <header class="top"><span class="logo" style="display:inline-flex;align-items:center"><svg width="134" height="32" viewBox="0 0 320 76" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="GridControl"><rect x="2" y="2" width="72" height="72" rx="16" fill="#141414" stroke="#2E2E2E"/><rect x="20" y="20" width="11" height="11" rx="2" fill="#E30613"/><rect x="33" y="20" width="11" height="11" rx="2" fill="#E30613"/><rect x="46" y="20" width="11" height="11" rx="2" fill="#E30613"/><rect x="20" y="33" width="11" height="11" rx="2" fill="#3a3a3a"/><rect x="33" y="33" width="11" height="11" rx="2" fill="#555555"/><rect x="46" y="33" width="11" height="11" rx="2" fill="#3a3a3a"/><rect x="20" y="46" width="11" height="11" rx="2" fill="#262626"/><rect x="33" y="46" width="11" height="11" rx="2" fill="#3a3a3a"/><rect x="46" y="46" width="11" height="11" rx="2" fill="#262626"/><text x="90" y="48" font-family="Barlow Condensed,Arial Black,sans-serif" font-weight="800" font-size="34" letter-spacing="0.5" textLength="215" lengthAdjust="spacingAndGlyphs" fill="var(--text)">GRID<tspan fill="#E30613">CONTROL</tspan></text></svg></span><span class="mod">Startopstilling &amp; point</span><a class="tag" href="index.html" style="text-decoration:none">← GridControl</a><select id="evsel" style="background:var(--surface2);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:5px 8px;font:inherit;max-width:260px"></select><label id="notifwrap" class="small" style="display:flex;align-items:center;gap:5px;cursor:pointer" title="Sender notifikation og push til kørerne i klassen, når et dokument publiceres"><input type="checkbox" id="notifchk" checked> Notificér kørerne</label>
     <span class="ev" id="evname"></span><span class="saved" id="saved"></span><button class="theme" id="themeBtn" data-act="theme" title="Skift lyst/mørkt tema">☀</button></header>
   <nav id="nav"></nav>
   <main id="main"></main>
@@ -1656,5 +1656,116 @@ applyTheme(); render(); boot();
 window.__gridtest = { get state() { return S; }, calc, ACT };
 })();
 </script>
+<script>
+/* English UI for Startopstilling & point – follows the app language (gc_lang). Unknown text stays Danish. */
+(function () {
+  var lang = 'da'; try { lang = localStorage.getItem('gc_lang') === 'en' ? 'en' : 'da'; } catch (e) {}
+  if (lang !== 'en') return;
+  document.documentElement.lang = 'en';
+  var EXACT = {
+    'Kørere':'Drivers','Opsætning':'Setup','Kvalifikation':'Qualifying','Heats':'Heats','Prefinaler':'Prefinals','Finaler':'Finals','Pointtabel':'Points table',
+    'Klasser':'Classes','Klasse':'Class','Løb':'Race','Navn':'Name','Nr.':'No.','Pl.':'Pos.','Mesterskab':'Championship','Udgået':'Withdrawn','Luk':'Close','Alle':'All',
+    'Notificér kørerne':'Notify drivers','Gemmer …':'Saving …','Indlæser …':'Loading …','⚠ Ikke gemt':'⚠ Not saved','Ingen adgang':'No access','Gå til GridControl':'Go to GridControl',
+    'Log ind i GridControl først':'Log in to GridControl first','🏁 Løb & import':'🏁 Race & import','🔢 Pointskalaer':'🔢 Point scales','Løb & import':'Race & import','Pointskalaer':'Point scales',
+    '↻ Opdatér fra GridControl':'↻ Refresh from GridControl','🖨 Udskriv / Gem som PDF':'🖨 Print / Save as PDF','🖨 Gruppeliste (PDF)':'🖨 Group list (PDF)','⬆ Importér Orbits-resultat …':'⬆ Import Orbits result …',
+    '🎲 Ny lodtrækning for nye kørere':'🎲 New draw for new drivers','Slet løbsklasse':'Delete race class','Slet alle data for dette løb':'Delete all data for this race','Slet regel':'Delete rule',
+    '+ Tilføj regel':'+ Add rule','Vis alle':'Show all','Vis færre':'Show fewer','Vælg billede …':'Choose image …','Fratræk':'Deduct','Point':'Points','Kilde':'Source','Kommentar':'Comment','Kommentarer':'Comments',
+    'Kval':'Qual.','Kval-grp':'Qual. grp','Total':'Total','Bedste tid':'Best time','Bedste omg.':'Best lap','Tid':'Time','Gruppe':'Group','Resultat':'Result','Startopstilling':'Start grid','Prefinale':'Prefinal','Finale':'Final',
+    'Tidtagningschef':'Timing chief','Løbsleder':'Race director','Antal heats':'Number of heats','Antal heatgrupper':'Number of heat groups','Antal prefinalegrupper':'Number of prefinal groups','Antal kvalifikationsgrupper':'Number of qualifying groups',
+    'Maks. kørere pr. finale':'Max drivers per final','Maks. kørere pr. startopstilling':'Max drivers per start grid','Antal heats der fratrækkes':'Number of heats deducted','Point':'Points',
+    'Startopstillinger og grupper':'Start grids and groups','Tilmeldingsklasser, der kører sammen på banen':'Registration classes running together on track','Rangeres efter mesterskab':'Ranked by championship',
+    'Slet løbsklasse':'Delete race class','Kvalifikationsgrupper lægges sammen':'Qualifying groups are combined','Efter tid (hurtigst forrest)':'By time (fastest first)','Flettes efter placering':'Merged by position',
+    'Pointskala – heats':'Point scale – heats','Pointskala – prefinaler':'Point scale – prefinals','Ved pointlighed':'On equal points','Hurtigste kvalifikationstid':'Fastest qualifying time','Placering i sidst kørte heat':'Position in last heat run',
+    'Lavpoint (0, 2, 3, 4 …) – som Orbits':'Low points (0, 2, 3, 4 …) – like Orbits','Samme som startopstilling':'Same as start grid','(ingen – alle lodtrækkes)':'(none – all drawn)','Automatisk – 1 gruppe ved 8 kørere':'Automatic',
+    'Data fra GridControl':'Data from GridControl','Regler for ord i kommentaren':'Rules for words in the comment','Vises som':'Displayed as','Kørselsretning ↑':'Driving direction ↑','Bemærkning':'Remark','Kilde: Orbits':'Source: Orbits',
+    'Løbet':'Race','Tilmeldinger':'Registrations','Mesterskabsstilling':'Championship standings','Pl':'Pos.','Heat':'Heat','Finale A':'Final A','Finale B':'Final B','Logo i bunden (fx arrangør)':'Footer logo (e.g. organiser)','Logo højre (fx Rotax)':'Right logo (e.g. Rotax)','Logo venstre':'Left logo',
+    'Slet alle data for dette løb':'Delete all data for this race','Slet løbsklassen':'Delete race class'
+  };
+  var PHRASE = [
+    ['Du er ikke tildelt rollen “Beregning” på nogen løb (Startopstilling findes foreløbig kun til karting). Bed en admin om at tildele den under Officials.','You have not been given the “Calculation” role on any race (Start grid is only available for karting for now). Ask an admin to assign it under Officials.'],
+    ['Alt i dette modul gemmes automatisk i GridControl (Supabase) og deles med alle, der har adgang til løbet.','Everything in this module is saved automatically in GridControl (Supabase) and shared with everyone who has access to the race.'],
+    ['Grundoplysninger, logoer og import af tilmeldinger og mesterskabsstilling.','Basic details, logos and import of registrations and championship standings.'],
+    ['Hentes automatisk fra løbets tilmeldinger (navn, klasse, startnummer fra nummerregisteret).','Fetched automatically from the race registrations (name, class, start number from the kart register).'],
+    ['Hentes fra seriens mesterskabsstilling i GridControl.','Fetched from the series championship standings in GridControl.'],
+    ['Importér tilmeldinger for at se klasserne.','Import registrations to see the classes.'],
+    ['Løb (fra GridControls kalender – bruges som overskrift på PDF)','Race (from the GridControl calendar – used as the PDF heading)'],
+    ['(fra løbets roster – skriv kun for at overstyre)','(from the race roster – only type to override)'],
+    ['Sender notifikation og push til kørerne i klassen, når et dokument publiceres','Sends a notification and push to the drivers in the class when a document is published'],
+    ['Skift lyst/mørkt tema','Switch light/dark theme'],
+    ['Navn i mesterskabsstillingen','Name in the championship standings'],
+    ['Tilmeldingsklasser, der kører sammen på banen','Registration classes running together on track'],
+    ['Grupperne er fordelt på skift ud fra mesterskabsstillingen (1→grp 1, 2→grp 2 …). Importér Orbits-resultatet for hver gruppe.','The groups are distributed in turn from the championship standings (1→grp 1, 2→grp 2 …). Import the Orbits result for each group.'],
+    ['Importér kvalifikationen først – heatopstillingerne laves ud fra den.','Import qualifying first – the heat grids are made from it.'],
+    ['Importér heats først – prefinaleopstillingerne laves ud fra det samlede heatresultat.','Import the heats first – the prefinal grids are made from the total heat result.'],
+    ['Importér prefinalerne først – finaleopstillingerne laves ud fra heats + prefinaler.','Import the prefinals first – the final grids are made from heats + prefinals.'],
+    ['Der er ingen heatresultater endnu.','There are no heat results yet.'],
+    ['Vælg “Gem som PDF” som printer for at lave en PDF','Choose “Save as PDF” as the printer to make a PDF'],
+    ['bruges før kvalifikationen: køreren fjernes helt – han kommer ikke i nogen grupper eller startopstillinger, og grupperne laves uden ham.','used before qualifying: the driver is removed completely – not placed in any groups or start grids, and the groups are made without him.'],
+    ['Efter kvalifikationen er man bare DNS: mangler en kører i en Orbits-fil, får han DNS i det løb.','After qualifying a driver is simply DNS: if a driver is missing from an Orbits file, he gets DNS in that race.'],
+    ['Står et af ordene (adskilt med komma) i Orbits-kommentaren, gælder reglen i stedet for placeringen – ligesom for DQ. Fx “undervægt” → antal i startopstillingen + 1.','If one of the words (separated by commas) appears in the Orbits comment, the rule applies instead of the position – like for DQ. E.g. “underweight” → number in the start grid + 1.'],
+    ['Skabeloner, der vælges pr. klasse for heats og prefinaler.','Templates chosen per class for heats and prefinals.'],
+    ['Antal i resultatfilen + X → point for den placering','Number in the result file + X → points for that position'],
+    ['Antal i startopstillingen + X → point for den placering','Number in the start grid + X → points for that position'],
+    ['Sidste klassificerede + X → point for den placering','Last classified + X → points for that position'],
+    ['Heat- og prefinaleskala har forskellig retning (flest/færrest point). Heatskalaens retning bruges.','Heat and prefinal scales have different directions (most/fewest points). The heat scale direction is used.'],
+    ['Set forfra – til opstilling','Seen from the front – for the grid'],['Sving 1 – pole står altid på indersiden','Turn 1 – pole is always on the inside'],
+    ['Pole øverst – set i kørselsretningen','Pole at top – seen in driving direction'],['Pole nederst og spejlvendt – til opstillingen, der står foran rækkerne','Pole at bottom and mirrored – for the grid marshal standing in front of the rows'],
+    ['Laver en PDF og lægger den op på løbet i GridControl','Makes a PDF and posts it on the race in GridControl'],
+    ['Slet ALLE data i dette modul for løbet (opsætning, importerede resultater, bemærkninger)? Tilmeldinger og stilling i GridControl berøres ikke.','Delete ALL data in this module for the race (setup, imported results, remarks)? Registrations and standings in GridControl are not affected.'],
+    ['Slet det importerede resultat?','Delete the imported result?'],
+    ['Træk lod igen for kørere uden mesterskabsplacering? Kvalifikationsgrupperne kan ændre sig.','Draw again for drivers without a championship position? The qualifying groups may change.'],
+    ['En løbsklasse skal have mindst én tilmeldingsklasse.','A race class must have at least one registration class.'],
+    ['Ingen startopstillinger endnu.','No start grids yet.'],['Der er intet at publicere endnu.','There is nothing to publish yet.'],['Du har ikke adgang til at publicere.','You do not have access to publish.'],
+    ['Opdateret fra GridControl.','Updated from GridControl.'],['Data for løbet er slettet.','The race data has been deleted.'],['Backup indlæst.','Backup loaded.'],
+    ['Logoet er stort – mindre billeder (under ~300 KB) holder browserens lager let.','The logo is large – smaller images (under ~300 KB) keep browser storage light.'],
+    ['Kunne ikke gemme i GridControl:','Could not save in GridControl:'],['Kunne ikke hente fra GridControl:','Could not fetch from GridControl:'],['Kunne ikke hente data:','Could not fetch data:'],['Kunne ikke læse filen:','Could not read the file:'],['Kunne ikke slette:','Could not delete:'],
+    ['Publicering fejlede','Publishing failed'],['Notifikationen kunne ikke gemmes i appen:','The notification could not be saved in the app:'],['Push kunne ikke sendes:','Push could not be sent:'],
+    ['– kør startgrid.sql i Supabase først.','– run startgrid.sql in Supabase first.'],['– kør startgrid.sql i Supabase igen.','– run startgrid.sql in Supabase again.'],
+    ['Ingen klasser fundet i filen.','No classes found in the file.'],['Filen er tom.','The file is empty.'],['Ingen tilmeldinger fundet','No registrations found'],['Ingen stilling for serien','No standings for the series'],
+    ['Ikke alle heats er importeret endnu – opstillingerne kan ændre sig.','Not all heats have been imported yet – the grids may change.'],['Ikke alle prefinaler er importeret endnu – opstillingerne kan ændre sig.','Not all prefinals have been imported yet – the grids may change.'],
+    ['Ikke med i kvalifikationen (placeres bagerst):','Not in qualifying (placed last):'],['stod ikke i startopstillingen, men har kørt – resultatet tæller.','was not in the start grid but has run – the result counts.'],
+    ['stod i startopstillingen, men mangler i Orbits-filen – behandlet som DNS.','was in the start grid but is missing from the Orbits file – treated as DNS.'],['stod ikke i startopstillingen (tæller):','was not in the start grid (counts):'],
+    ['er ikke tilmeldt klassen – ignoreret.','is not registered in the class – ignored.'],['ikke tilmeldt klassen (ignoreret):','not registered in the class (ignored):'],['findes i flere kvalifikationsfiler – første bruges.','is in several qualifying files – the first is used.'],
+    ['– tiden tæller i den gruppe, han kørte i.','– the time counts in the group he ran in.'],['kører to gange.','appears twice.'],['kører ikke.','is not running.'],
+    ['Kommentar-regler','Comment rules'],['Heatmatrix – én linje pr. heat, grupper der kører sammen adskilt med komma','Heat matrix – one line per heat, groups running together separated by commas'],
+    ['Heatgrupper fordeles på skift: 1→A, 2→B …','Heat groups are distributed in turn: 1→A, 2→B …'],['Finale A først, derefter Finale B','Final A first, then Final B'],
+    ['Pointlighed (gul) afgøres af','Equal points (yellow) decided by'],['afgjort på kvalifikationstid','decided on qualifying time'],['afgjort på sidste','decided on the last'],
+    ['Slet ALLE data (tilmeldinger, resultater, opsætning) og start forfra?','Delete ALL data (registrations, results, setup) and start over?'],['Tag evt. en backup først.','Take a backup first if needed.'],
+    ['Erstat alle data i denne browser med backupfilen?','Replace all data in this browser with the backup file?'],['Det er ikke en backupfil fra dette værktøj.','This is not a backup file from this tool.'],
+    ['Slet løbsklassen','Delete race class'],['ingen grupper','no groups'],['alle kører sammen i heats, én prefinale og én finale.','everyone runs together in heats, one prefinal and one final.'],
+    ['rangeres efter','ranked by'],['er højst','≤'],['pr. startopstilling','per start grid'],['maks.','max.'],['kørere med','drivers with'],['kvitterede bemærkninger','acknowledged remarks'],
+    ['Mesterskabsstilling for','Championship standings for'],['klasser indlæst.','classes loaded.'],['tilmeldinger indlæst.','registrations loaded.'],['resultater indlæst.','results loaded.'],['publiceret på','published on'],
+    ['Udskriv','Print'],['kørere','drivers'],['Kørere','Drivers'],['Opdatér','Refresh'],['Bemærk –','Note –'],['placering i sidst kørte løb','position in last race run'],['må fratrækkes','may be deducted'],
+    ['Heat 1-3','Heat 1-3'],['Startopstilling &amp; point','Start grid & points'],['Startopstilling & point','Start grid & points'],['Startopstilling','Start grid'],['Pointtabel','Points table']
+  ];
+  PHRASE.sort(function (a, b) { return b[0].length - a[0].length; });
+  var RX = [[/^\(i (.*)\)$/, '(in $1)'], [/^Mesterskab (\d+)$/, 'Championship $1'], [/^(\d+) kørere$/, '$1 drivers'], [/^Slet løbsklassen "(.*)"/, 'Delete race class "$1"']];
+  function tx(s) {
+    if (!s || !/[A-Za-zÆØÅæøå]/.test(s)) return s;
+    var lead = s.match(/^\s*/)[0], trail = s.match(/\s*$/)[0], c = s.trim();
+    if (Object.prototype.hasOwnProperty.call(EXACT, c)) return lead + EXACT[c] + trail;
+    var o = c;
+    for (var i = 0; i < RX.length; i++) o = o.replace(RX[i][0], RX[i][1]);
+    for (var j = 0; j < PHRASE.length; j++) if (o.indexOf(PHRASE[j][0]) > -1) o = o.split(PHRASE[j][0]).join(PHRASE[j][1]);
+    return lead + o + trail;
+  }
+  function walk(n) {
+    if (n.nodeType === 3) { var p = n.parentNode; if (p && /^(SCRIPT|STYLE|TEXTAREA)$/.test(p.tagName)) return; var v = tx(n.nodeValue); if (v !== n.nodeValue) n.nodeValue = v; return; }
+    if (n.nodeType !== 1 || /^(SCRIPT|STYLE)$/.test(n.tagName)) return;
+    ['placeholder', 'title'].forEach(function (a) { if (n.hasAttribute && n.hasAttribute(a)) { var o = n.getAttribute(a), v = tx(o); if (v !== o) n.setAttribute(a, v); } });
+    for (var c = n.firstChild; c; c = c.nextSibling) walk(c);
+  }
+  var busy = false;
+  var mo = new MutationObserver(function (ms) {
+    if (busy) return; busy = true;
+    try { ms.forEach(function (m) { if (m.type === 'characterData') walk(m.target); else m.addedNodes.forEach(walk); }); } finally { busy = false; }
+  });
+  function start() { walk(document.body); mo.observe(document.body, { childList: true, subtree: true, characterData: true }); }
+  if (document.body) start(); else document.addEventListener('DOMContentLoaded', start);
+  ['confirm', 'alert'].forEach(function (k) { var f = window[k]; window[k] = function (m) { return f.call(window, tx(String(m))); }; });
+  window.__t = tx;
+})();
+</script>
+
 </body>
 </html>
