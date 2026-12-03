@@ -1039,7 +1039,7 @@ function resultTable(rc, R, s) {
   const res = rc.results[s.key], rows = resultRows(rc, R, s), pts = rows.some(x => x.sc);
   return `<table class="t small"><thead><tr><th class="num">Pl.</th><th class="num">Nr.</th><th>Navn</th>${pts ? '<th class="num">Point</th>' : ''}<th class="num">Bedste</th><th>Bemærkning</th></tr></thead><tbody>
     ${rows.map(x => `<tr><td class="num">${x.r.status === 'OK' ? x.r.pos : `<span class="pill ${x.r.status === 'DQ' ? 'e' : 'w'}">${x.r.status}</span>`}</td><td class="num"><b>${esc(x.r.no)}</b></td><td>${esc(x.d.name)}</td>${pts ? `<td class="num"><b>${x.sc ? x.sc.points : ''}</b></td>` : ''}
-      <td class="num mono">${x.r.bestMs != null ? E.fmtTime(x.r.bestMs) : ''}</td><td class="small muted">${x.missing ? 'Ikke i Orbits-filen – behandlet som DNS' : esc(x.r.comment || '')}</td></tr>`).join('')}</tbody></table>
+      <td class="num mono">${x.r.bestMs != null ? E.fmtTime(x.r.bestMs) : ''}</td><td class="small muted">${x.missing ? '' : esc(x.r.comment || '')}</td></tr>`).join('')}</tbody></table>
     <div class="small muted" style="margin-top:6px">${esc(res.file)} · ${new Date(res.at).toLocaleString('da-DK')}</div>`;
 }
 function sessionCard(rc, R, s, opts = {}) {
@@ -1135,7 +1135,7 @@ function tabFinal(rc, R) {
       <span class="small muted">${R.finalSessions.length > 1 ? 'Finale A først, derefter Finale B' + (R.finalSessions.length > 2 ? ' osv.' : '') + '.' : ''}</span></div>
       <table class="t"><thead><tr><th class="num">Samlet</th>${R.finalSessions.length > 1 ? '<th>Finale</th>' : ''}<th class="num">Pl.</th><th class="num">Nr.</th><th>Navn</th><th class="num">Bedste</th><th>Bemærkning</th></tr></thead><tbody>
       ${rows.map(x => `<tr><td class="num"><b>${x.overall}</b></td>${R.finalSessions.length > 1 ? `<td>${esc(x.s.label.replace('Finale ', ''))}</td>` : ''}<td class="num">${x.r.status === 'OK' ? x.r.pos : `<span class="pill ${x.r.status === 'DQ' ? 'e' : 'w'}">${x.r.status}</span>`}</td>
-        <td class="num"><b>${esc(x.r.no)}</b></td><td>${esc(x.d.name)}</td><td class="num mono">${x.r.bestMs != null ? E.fmtTime(x.r.bestMs) : ''}</td><td class="small muted">${x.missing ? 'Ikke i Orbits-filen' : esc(x.r.comment || '')}</td></tr>`).join('')}</tbody></table>`;
+        <td class="num"><b>${esc(x.r.no)}</b></td><td>${esc(x.d.name)}</td><td class="num mono">${x.r.bestMs != null ? E.fmtTime(x.r.bestMs) : ''}</td><td class="small muted">${x.missing ? '' : esc(x.r.comment || '')}</td></tr>`).join('')}</tbody></table>`;
   }
   return `${R.preDone ? '' : '<div class="warn">Ikke alle prefinaler er importeret endnu – opstillingerne kan ændre sig.</div>'}
     <div class="row" style="margin-bottom:12px">${printButtons('printAll', 'final', 'Alle finaler:', '')}${pubBtn('pubAll', 'final', '📤 Publicér alle finaler')}</div><div class="cards">${cards}</div>${combined}`;
@@ -1236,7 +1236,7 @@ function resultsSheets(rc, R, title, sections, opts = {}) {
   if (has('bestMs')) cols.push([isQual ? 'Bedste tid' : 'Bedste omg.', x => x.r.bestMs != null ? E.fmtTime(x.r.bestMs) : '', 'c']);
   if (isQual && has('inLap')) cols.push(['I omg.', x => esc(x.r.inLap), 'c']);
   if (pts) cols.push(['Point', x => x.sc ? `<b>${x.sc.points}</b>` : '', 'c']);
-  cols.push(['Bemærkning', x => x.missing ? 'Ikke i Orbits-filen' + (pts ? ' – behandlet som DNS' : '') : esc(x.r.comment || ''), 'l cm']);
+  cols.push(['Bemærkning', x => x.missing ? '' : esc(x.r.comment || ''), 'l cm']);
   // Sideskift ud fra den FAKTISKE højde af hver række (lange straffekommentarer fylder flere linjer),
   // målt i en usynlig kopi af siden – så der aldrig løber rækker ned over bunden.
   const rowHtml = it => it.sec ? `<tr class="sec"><td colspan="${cols.length}">${esc(it.sec.s.label)}${it.cont ? ' (fortsat)' : ''}</td></tr>`

@@ -1752,6 +1752,7 @@ function reducer(state,action){
     case "DELETE_NOTIFICATION":return{...state,notifications:(state.notifications||[]).filter(n=>String(n.id)!==String(action.id))};
     case "ADD_DOCUMENT":return{...state,documents:[{...action.payload,id:Date.now()},...state.documents]};
     case "ADD_EVENT_DOCUMENT":return{...state,events:state.events.map(ev=>ev.id===action.eventId?{...ev,documents:[...(ev.documents||[]),action.payload]}:ev)};
+    case "TOGGLE_DOCUMENT_PIN":return{...state,events:state.events.map(ev=>ev.id===action.eventId?{...ev,documents:(ev.documents||[]).map(d=>d.id===action.docId?{...d,pinned:!d.pinned}:d)}:ev)};
     case "REMOVE_EVENT_DOCUMENT":return{...state,events:state.events.map(ev=>ev.id===action.eventId?{...ev,documents:(ev.documents||[]).filter(d=>d.id!==action.docId)}:ev)};
     case "ADD_PENALTY":return{...state,events:state.events.map(ev=>{if(ev.id!==action.eventId)return ev;const ids=new Set((ev.penalties||[]).map(p=>p.id));let pid=action.payload.id||Date.now();while(ids.has(pid))pid++;return{...ev,penalties:[...ev.penalties,{...action.payload,id:pid}]};})};
     case "ADD_INSPECTION":return{...state,events:state.events.map(ev=>ev.id===action.eventId?{...ev,inspections:[...(ev.inspections||[]),{...action.payload,id:Date.now()}]}:ev)};
@@ -3950,7 +3951,8 @@ function DocumentsScreen({state,dispatch}){
   const classes=["Alle",...new Set(allDocs.map(d=>d.class).filter(Boolean))];
   const types=["Alle","Startgrid","Resultat","Opslagstavle"];
   const SL={kval:"Kval",heat:"Heat",prefinale:"Prefinale",finale:"Finale"};
-  const filtered=allDocs.filter(d=>(cf==="Alle"||d.class===cf)&&(tf==="Alle"||d.type===tf));
+  // Pinned notices (e.g. the schedule) always stay on top; everything else newest first.
+  const filtered=allDocs.filter(d=>(cf==="Alle"||d.class===cf)&&(tf==="Alle"||d.type===tf)).slice().sort((a,b)=>(b.pinned?1:0)-(a.pinned?1:0)||(Number(b.id)||0)-(Number(a.id)||0));
   return <div style={{padding:16,paddingBottom:"calc(16px + max(64px, env(safe-area-inset-bottom)))",overflowY:"auto",height:"100%",boxSizing:"border-box"}}>
     <SH race={raceName(state,evF)} title={t.docs}/>
     <div style={{display:"flex",gap:6,overflowX:"auto",marginBottom:6,paddingBottom:2}}>{classes.map(c=><button key={c} onClick={()=>setCf(c)} style={{background:cf===c?C.red:C.surface2,color:cf===c?"#fff":C.textMuted,border:`1px solid ${cf===c?C.red:C.border}`,borderRadius:20,padding:"4px 10px",fontSize:10,cursor:"pointer",whiteSpace:"nowrap",fontFamily:"inherit"}}>{c}</button>)}</div>
@@ -3962,6 +3964,7 @@ function DocumentsScreen({state,dispatch}){
         <div style={{flex:1}}>
           <div style={{fontWeight:700,color:C.text,fontSize:13}}>{d.title}</div>
           <div style={{display:"flex",gap:5,marginTop:3,flexWrap:"wrap"}}>
+            {d.pinned&&<Badge color={C.red} style={{fontSize:10}}>📌 {state.lang==="en"?"PINNED":"FASTGJORT"}</Badge>}
             <Badge color={d.type==="Startgrid"?C.blue:d.type==="Resultat"?C.gold:C.textMuted} style={{fontSize:10}}>{d.type}</Badge>
             {d.sessionType&&<Badge color={C.orange} style={{fontSize:10}}>{SL[d.sessionType]||d.sessionType}</Badge>}
             {d.class&&<Badge style={{fontSize:10}}>{d.class}</Badge>}
@@ -3971,8 +3974,8 @@ function DocumentsScreen({state,dispatch}){
         <div style={{color:C.red,fontSize:16}}>{d.url&&d.url!=="#"?"↗":""}</div>
       </div>;
       return d.url&&d.url!=="#"
-        ?<a key={i} href={d.url} target="_blank" rel="noreferrer" style={{textDecoration:"none"}}><Card style={{cursor:"pointer",padding:"12px 14px"}}>{inner}</Card></a>
-        :<Card key={i} style={{padding:"12px 14px"}}>{inner}</Card>;
+        ?<a key={i} href={d.url} target="_blank" rel="noreferrer" style={{textDecoration:"none"}}><Card style={{cursor:"pointer",padding:"12px 14px",...(d.pinned?{borderLeft:`3px solid ${C.red}`}:{})}}>{inner}</Card></a>
+        :<Card key={i} style={{padding:"12px 14px",...(d.pinned?{borderLeft:`3px solid ${C.red}`}:{})}}>{inner}</Card>;
     })}
   </div>;
 }
@@ -7052,7 +7055,7 @@ function AdminDocuments({state,dispatch,seriesScope}){
       const existingDoc=(docs||[]).find(d=>d.title.trim().toLowerCase()===form.title.trim().toLowerCase());
       const nextVersion=existingDoc?(existingDoc.version||0)+1:0;
       if(existingDoc)dispatch({type:"REMOVE_EVENT_DOCUMENT",eventId:evId,docId:existingDoc.id});
-      dispatch({type:"ADD_EVENT_DOCUMENT",eventId:evId,payload:{id:Date.now(),title:form.title,type:form.type,sessionType:null,class:form.class,time:new Date().toLocaleString("da-DK"),url,version:nextVersion}});
+      dispatch({type:"ADD_EVENT_DOCUMENT",eventId:evId,payload:{id:Date.now(),title:form.title,type:form.type,sessionType:null,class:form.class,time:new Date().toLocaleString("da-DK"),url,version:nextVersion,...(existingDoc?.pinned?{pinned:true}:{})}});
       // Nudge an immediate save and — critically — actually wait for it to settle before releasing
       // the "uploading" lock below. Just firing it and moving on left a gap where a second upload
       // could start before the first one's document entry was actually persisted, causing exactly
@@ -7109,10 +7112,11 @@ function AdminDocuments({state,dispatch,seriesScope}){
     </Card>
     <div style={{color:C.textMuted,fontSize:10,letterSpacing:2,margin:"4px 0 8px"}}>{t.admDocsOnRaceA}{ev?.name?.toUpperCase()||t.admDocsOnRaceB} ({docs.length})</div>
     {docs.length===0&&<div style={{color:C.textDim,fontSize:12}}>{t.admNoDocsYet}</div>}
-    {docs.slice().reverse().map(d=><Card key={d.id} style={{padding:"10px 14px"}}>
+    {docs.slice().sort((a,b)=>(b.pinned?1:0)-(a.pinned?1:0)||(Number(b.id)||0)-(Number(a.id)||0)).map(d=><Card key={d.id} style={{padding:"10px 14px",...(d.pinned?{borderLeft:`3px solid ${C.red}`}:{})}}>
       <div style={{display:"flex",justifyContent:"space-between",alignItems:"center"}}>
-        <div><div style={{fontWeight:700,color:C.text,fontSize:12}}>{d.title}</div><div style={{display:"flex",gap:4,marginTop:3}}><Badge color={d.type==="Startgrid"?C.blue:d.type==="Resultat"?C.gold:C.textMuted} style={{fontSize:9}}>{d.type}</Badge><Badge style={{fontSize:9}}>{d.class}</Badge><Badge color={C.cyan} style={{fontSize:9}}>v{d.version||0}</Badge></div></div>
+        <div><div style={{fontWeight:700,color:C.text,fontSize:12}}>{d.title}</div><div style={{display:"flex",gap:4,marginTop:3}}><Badge color={d.type==="Startgrid"?C.blue:d.type==="Resultat"?C.gold:C.textMuted} style={{fontSize:9}}>{d.type}</Badge><Badge style={{fontSize:9}}>{d.class}</Badge><Badge color={C.cyan} style={{fontSize:9}}>v{d.version||0}</Badge>{d.pinned&&<Badge color={C.red} style={{fontSize:9}}>📌 FASTGJORT</Badge>}</div></div>
         <div style={{display:"flex",gap:8,alignItems:"center"}}>
+          <button title={d.pinned?"Fjern fastgørelse":"Fastgør øverst på opslagstavlen"} onClick={()=>{dispatch({type:"TOGGLE_DOCUMENT_PIN",eventId:ev.id,docId:d.id});setTimeout(()=>window.__gcForceSave?.(),50);}} style={{background:d.pinned?`${C.red}22`:"none",border:`1px solid ${d.pinned?C.red:C.border}`,borderRadius:6,padding:"2px 7px",cursor:"pointer",fontSize:13,fontFamily:"inherit",opacity:d.pinned?1:0.6}}>📌</button>
           {d.url&&d.url!=="#"&&<a href={d.url} target="_blank" rel="noreferrer" style={{color:C.blue,fontSize:11,fontWeight:700}}>{t.admOpenLink}</a>}
           <button onClick={()=>{if(confirm(`${t.admDeleteDocConfirmA}"${d.title}"${t.admDeleteDocConfirmB}`)){dispatch({type:"REMOVE_EVENT_DOCUMENT",eventId:ev.id,docId:d.id});setTimeout(()=>window.__gcForceSave?.(),50);}}} style={{background:"none",border:"none",color:C.red,cursor:"pointer",fontSize:16,fontFamily:"inherit"}}>×</button>
         </div>
