@@ -10385,7 +10385,9 @@ function LicenseControl({state,dispatch,useGlobalEv=false,seriesScope=null}){
             <Input label={t.admFieldPhone} value={addForm.phone} onChange={v=>setAddForm(f=>({...f,phone:v}))} placeholder={t.admMobileNumber}/>
           </div>
           <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8}}>
-            <Input label={t.admFieldClub} value={addForm.club} onChange={v=>setAddForm(f=>({...f,club:v}))} placeholder={t.admClubName}/>
+            {(state.clubs||[]).length>0
+              ?<Sel label={t.admFieldClub} value={addForm.club} onChange={v=>setAddForm(f=>({...f,club:v}))} options={[{value:"",label:state.lang==="en"?"Select club...":"Vælg klub..."},...state.clubs.slice().sort((a,b)=>a.name.localeCompare(b.name,"da")).map(c=>({value:c.name,label:c.name})),{value:"Ukendt",label:state.lang==="en"?"Unknown / not known":"Ukendt / vides ikke"}]}/>
+              :<Input label={t.admFieldClub} value={addForm.club} onChange={v=>setAddForm(f=>({...f,club:v}))} placeholder={t.admClubName}/>}
             <Sel label={t.admFieldNationality} value={addForm.country} onChange={v=>setAddForm(f=>({...f,country:v}))} options={countryOptions(state.lang)}/>
           </div>
           <Input label={t.email} value={addForm.email} onChange={v=>setAddForm(f=>({...f,email:v}))} placeholder="mail@eksempel.dk"/>
