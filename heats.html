@@ -1190,7 +1190,7 @@ function gridSheet(rc, R, s, kind, flip) {
     if (x.empty) { cells += `<div class="gcell empty" style="${st}"><div class="pos" style="font-size:${fN * 1.1}mm">${x.slot}</div></div>`; return; }
     cells += `<div class="gcell ${x.slot === 1 ? 'pole' : ''}" style="${st}"><div class="pos" style="font-size:${fN * 1.1}mm">${x.slot}</div>
       <div class="kart" style="width:${fK * 2.6}mm;font-size:${fK}mm">${esc(x.no)}</div>
-      <div class="info"><div class="nm" style="font-size:${fN}mm">${esc(x.d.name)}</div><div class="ln" style="font-size:${fL}mm">${lines(x.d)}</div></div>
+      <div class="info"><div class="nm" style="${nameStyle(x.d.name, fN, colW - 9 - fK * 2.6 - 5.5, cellH)}">${esc(x.d.name)}</div><div class="ln" style="font-size:${fL}mm">${lines(x.d)}</div></div>
       ${x.slot === 1 ? '<div class="pole-lbl">Pole</div>' : ''}</div>`;
   });
   const t1 = `<span class="t1i">${flip ? '' : right ? '' : '↰ '}Sving 1 ${right ? 'til højre' + (flip ? '' : ' ↱') : 'til venstre'}</span>`;
@@ -1324,6 +1324,13 @@ function kindOf(R, key) { return R.heatSessions.some(s => s.key === key) ? 'heat
 const splitMode = a => { const i = String(a).lastIndexOf('|'); return i < 0 ? [a, 'up'] : [a.slice(0, i), a.slice(i + 1)]; };
 const modeSuffix = m => m === 'down' ? '(opstilling)' : m === 'both' ? '' : '';
 // "both": hver startopstilling to gange lige efter hinanden – først set i kørselsretningen, så til opstillingen
+function nameStyle(name, fN, availW, cellH) {
+  const cw = 0.54, n = (name || '').length;
+  if (n * cw * fN <= availW) return `font-size:${fN}mm`;                // ét linje i fuld størrelse
+  let f = Math.min(fN, cellH * 0.2);                                     // ellers to linjer lidt mindre
+  if (n * cw * f > 2 * availW * 0.92) f = (2 * availW * 0.92) / (n * cw);
+  return `font-size:${f.toFixed(2)}mm;line-height:1.08;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;word-break:break-word`;
+}
 function gridPages(ss, rc, R, kind, mode) { return ss.flatMap(s => mode === 'both' ? [gridSheet(rc, R, s, kind, false), gridSheet(rc, R, s, kind, true)] : [gridSheet(rc, R, s, kind, mode === 'down')]); }
 // Ens startopstilling i alle heats (fx klasser uden grupper) → ét ark "Heat 1-3" til opslagstavlen
 function heatSheetSessions(R) {
