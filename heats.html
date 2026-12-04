@@ -1072,6 +1072,7 @@ function tabQual(rc, R) {
   if (R.qualOrder.length) {
     merged = `<h2>Samlet kvalifikation ${R.qualDone ? '' : '<span class="pill w">ikke alle grupper importeret</span>'}</h2>
     <div class="small muted" style="margin-bottom:8px">${R.qualSessions.length > 1 ? (rc.config.qualMerge === 'interleave' ? 'Flettet efter placering – gruppen med hurtigste 1\'er får 1, ' + (R.qualSessions.length + 1) + ', …' : 'Lagt sammen efter tid.') : ''} ${R.grouped ? `Heatgrupper fordeles på skift: 1→A, 2→B …` : ''}</div>
+    <div class="row" style="margin-bottom:10px"><button class="btn" data-act="printQualTotal">🖨 Samlet kvalifikation (PDF)</button>${pubBtn('pubQualTotal', '')}</div>
     <table class="t"><thead><tr><th class="num">Pl.</th><th class="num">Nr.</th><th>Navn</th>${R.qualSessions.length > 1 ? '<th class="c">Kval-grp</th>' : ''}<th class="num">Tid</th><th>Status</th>${R.grouped ? '<th class="c">Heatgruppe</th>' : ''}</tr></thead><tbody>
     ${R.qualOrder.map(d => `<tr class="${d.withdrawn ? 'wd' : ''}"><td class="num">${d.qualPos}</td><td class="num"><b>${esc(d.no)}</b></td><td>${esc(d.name)}</td>${R.qualSessions.length > 1 ? `<td class="c">${d.qualMoved ? `<span class="pill w" title="Sat i gruppe ${d.qualGroup}, kørte i gruppe ${d.qualMoved}">${d.qualGroup} → ${d.qualMoved}</span>` : d.qualGroup}</td>` : ''}
       <td class="num mono">${d.qualMs != null ? E.fmtTime(d.qualMs) : d.qualRawMs != null ? `<span class="drop">${E.fmtTime(d.qualRawMs)}</span>` : ''}</td>
@@ -1199,6 +1200,26 @@ function gridSheet(rc, R, s, kind, flip) {
   const grid = `<div style="position:relative;height:${(rows + 0.5) * rowH}mm">${cells}</div>`;
   return `<div class="sheet">${sheetHead(rc.name, s.label, meta)}<div class="sh-body" style="${flip ? 'display:flex;flex-direction:column;justify-content:flex-end;padding-bottom:3mm' : ''}">
     <div class="gridwrap" style="width:${wrapW}mm">${flip ? grid + bar : bar + grid}</div></div>${sheetFoot()}</div>`;
+}
+function qualTotalSheet(rc, R) {
+  const rows = R.qualOrder.filter(d => !d.withdrawn);
+  const multi = rc.members.length > 1, groups = R.qualSessions.length > 1, hg = !!R.grouped;
+  const cols = 5 + (multi ? 1 : 0) + (groups ? 1 : 0) + (hg ? 1 : 0), land = cols > 9;
+  const areaH = (land ? 209.5 : 296.5) - 9 - 20 - 13 - 17 - 12;
+  const perPage = Math.max(10, Math.floor(areaH / 4.6) - 1);
+  const pages = []; for (let i = 0; i < rows.length; i += perPage) pages.push(rows.slice(i, i + perPage));
+  if (!pages.length) pages.push([]);
+  const rowH = Math.min(6.4, areaH / (Math.min(rows.length, perPage) + 1)), fs = Math.min(3.4, rowH * 0.62);
+  const sheets = pages.map((chunk, pi) => {
+    const body = chunk.map(d => `<tr style="height:${rowH}mm"><td>${d.qualPos}</td><td><b>${esc(d.no)}</b></td><td class="l nm">${esc(d.name)}</td>${multi ? `<td class="l">${esc(d.cls.replace(/^Rotax\s+/i, ''))}</td>` : ''}${groups ? `<td>${d.qualMoved ? d.qualGroup + ' → ' + d.qualMoved : (d.qualGroup ?? '')}</td>` : ''}
+      <td>${d.qualMs != null ? E.fmtTime(d.qualMs) : d.qualRawMs != null ? `<span style="text-decoration:line-through;color:#9ca3af">${E.fmtTime(d.qualRawMs)}</span>` : ''}</td>
+      <td>${d.qualStatus && d.qualStatus !== 'OK' ? esc(d.qualStatus) : ''}</td>${hg ? `<td><b>${esc(d.heatGroup)}</b></td>` : ''}</tr>`).join('');
+    const pg = pages.length > 1 ? ` · side ${pi + 1}/${pages.length}` : '';
+    return `<div class="sheet ${land ? 'land' : ''}">${sheetHead(rc.name, 'Samlet kvalifikation', `${rows.length} kørere${pg}`)}
+      <div class="sh-body"><table class="pts" style="font-size:${fs}mm"><thead><tr><th>Pl.</th><th>Nr.</th><th class="l">Navn</th>${multi ? '<th class="l">Klasse</th>' : ''}${groups ? '<th>Kval-grp</th>' : ''}<th>Tid</th><th>Status</th>${hg ? '<th>Heatgruppe</th>' : ''}</tr></thead><tbody>${body}</tbody></table>
+      <div class="legend">${groups ? (rc.config.qualMerge === 'interleave' ? 'Grupperne er flettet efter placering. ' : 'Grupperne er lagt sammen efter tid. ') : ''}${R.qualDone ? '' : 'Ikke alle kvalifikationsgrupper er importeret endnu. '}</div></div>${sheetFoot()}</div>`;
+  });
+  return { sheets, land };
 }
 function pointsSheet(rc, R, stage) {
   const sess = stage === 'heat' ? R.heatSessions : [...R.heatSessions, ...R.preSessions];
@@ -1348,6 +1369,7 @@ const ACT = {
     const sections = R.finalSessions.filter(s => rc.results[s.key]).map(s => ({ s, rows: rows.filter(x => x.s === s) }));
     openPreview(fileTitle(S.event.name, rc.name, 'Resultat', R.finalSessions.length > 1 ? 'Finaler samlet' : 'Finale'), resultsSheets(rc, R, R.finalSessions.length > 1 ? 'Samlet finaleresultat' : 'Resultat – Finale', sections, { overall: R.finalSessions.length > 1 })); },
   printQualList: key => { const rc = curRC(), R = calc(rc); const s = R.qualSessions.find(x => x.key === key); openPreview(fileTitle(S.event.name, rc.name, s.label), [qualListSheet(rc, R, s)]); },
+  printQualTotal: () => { const rc = curRC(), R = calc(rc); const p = qualTotalSheet(rc, R); openPreview(fileTitle(S.event.name, rc.name, 'Samlet kvalifikation'), p.sheets, p.land); },
   printPoints: stage => { const rc = curRC(), R = calc(rc); const p = pointsSheet(rc, R, stage); openPreview(fileTitle(S.event.name, rc.name, 'Resultat Pointtabel', stage === 'heat' ? 'efter heats' : 'efter prefinaler'), p.sheets, p.land); },
   csv: stage => { const rc = curRC(), R = calc(rc); download(csvName(rc, stage), new Blob([E.encodeCP1252(E.toCSV(E.mergeRows(R, stage)))], { type: 'text/csv' })); },
   ack: w => { const rc = curRC(); rc.ack = [...new Set([...(rc.ack || []), w])]; commit(); },
@@ -1642,6 +1664,8 @@ ACT.pubResult = key => { const rc = curRC(), R = calc(rc), s = sessByKey(R, key)
   publishItems([{ rc, type: 'Resultat', title: fileTitle(rc.name, 'Resultat', s.label), sheets: resultsSheets(rc, R, `Resultat – ${s.label}`, [{ s, rows: resultRows(rc, R, s) }]) }]); };
 ACT.pubFinalAll = () => { const rc = curRC(), R = calc(rc); const rows = finalCombinedRows(rc, R); const sections = R.finalSessions.filter(s => rc.results[s.key]).map(s => ({ s, rows: rows.filter(x => x.s === s) }));
   publishItems([{ rc, type: 'Resultat', title: fileTitle(rc.name, 'Resultat', R.finalSessions.length > 1 ? 'Finaler samlet' : 'Finale'), sheets: resultsSheets(rc, R, R.finalSessions.length > 1 ? 'Samlet finaleresultat' : 'Resultat – Finale', sections, { overall: R.finalSessions.length > 1 }) }]); };
+ACT.pubQualTotal = () => { const rc = curRC(), R = calc(rc); const p = qualTotalSheet(rc, R);
+  publishItems([{ rc, type: 'Resultat', title: fileTitle(rc.name, 'Samlet kvalifikation'), sheets: p.sheets }]); };
 ACT.pubPoints = stage => { const rc = curRC(), R = calc(rc); const p = pointsSheet(rc, R, stage);
   publishItems([{ rc, type: 'Resultat', title: fileTitle(rc.name, 'Resultat Pointtabel', stage === 'heat' ? 'efter heats' : 'efter prefinaler'), sheets: p.sheets }]); };
 ACT.newEvent = async () => {
@@ -1670,7 +1694,7 @@ window.__gridtest = { get state() { return S; }, calc, ACT };
     '↻ Opdatér fra GridControl':'↻ Refresh from GridControl','🖨 Udskriv / Gem som PDF':'🖨 Print / Save as PDF','🖨 Gruppeliste (PDF)':'🖨 Group list (PDF)','⬆ Importér Orbits-resultat …':'⬆ Import Orbits result …',
     '🎲 Ny lodtrækning for nye kørere':'🎲 New draw for new drivers','Slet løbsklasse':'Delete race class','Slet alle data for dette løb':'Delete all data for this race','Slet regel':'Delete rule',
     '+ Tilføj regel':'+ Add rule','Vis alle':'Show all','Vis færre':'Show fewer','Vælg billede …':'Choose image …','Fratræk':'Deduct','Point':'Points','Kilde':'Source','Kommentar':'Comment','Kommentarer':'Comments',
-    'Kval':'Qual.','Kval-grp':'Qual. grp','Total':'Total','Bedste tid':'Best time','Bedste omg.':'Best lap','Tid':'Time','Gruppe':'Group','Resultat':'Result','Startopstilling':'Start grid','Prefinale':'Prefinal','Finale':'Final',
+    'Kval':'Qual.','Samlet kvalifikation':'Combined qualifying','🖨 Samlet kvalifikation (PDF)':'🖨 Combined qualifying (PDF)','Heatgruppe':'Heat group','Status':'Status','Kval-grp':'Qual. grp','Total':'Total','Bedste tid':'Best time','Bedste omg.':'Best lap','Tid':'Time','Gruppe':'Group','Resultat':'Result','Startopstilling':'Start grid','Prefinale':'Prefinal','Finale':'Final',
     'Tidtagningschef':'Timing chief','Løbsleder':'Race director','Antal heats':'Number of heats','Antal heatgrupper':'Number of heat groups','Antal prefinalegrupper':'Number of prefinal groups','Antal kvalifikationsgrupper':'Number of qualifying groups',
     'Maks. kørere pr. finale':'Max drivers per final','Maks. kørere pr. startopstilling':'Max drivers per start grid','Antal heats der fratrækkes':'Number of heats deducted','Point':'Points',
     'Startopstillinger og grupper':'Start grids and groups','Tilmeldingsklasser, der kører sammen på banen':'Registration classes running together on track','Rangeres efter mesterskab':'Ranked by championship',
@@ -1735,7 +1759,7 @@ window.__gridtest = { get state() { return S; }, calc, ACT };
     ['Slet løbsklassen','Delete race class'],['ingen grupper','no groups'],['alle kører sammen i heats, én prefinale og én finale.','everyone runs together in heats, one prefinal and one final.'],
     ['rangeres efter','ranked by'],['er højst','≤'],['pr. startopstilling','per start grid'],['maks.','max.'],['kørere med','drivers with'],['kvitterede bemærkninger','acknowledged remarks'],
     ['Mesterskabsstilling for','Championship standings for'],['klasser indlæst.','classes loaded.'],['tilmeldinger indlæst.','registrations loaded.'],['resultater indlæst.','results loaded.'],['publiceret på','published on'],
-    ['Udskriv','Print'],['kørere','drivers'],['Kørere','Drivers'],['Opdatér','Refresh'],['Bemærk –','Note –'],['placering i sidst kørte løb','position in last race run'],['må fratrækkes','may be deducted'],
+    ['Grupperne er flettet efter placering. ','The groups are merged by position. '],['Grupperne er lagt sammen efter tid. ','The groups are combined by time. '],['Ikke alle kvalifikationsgrupper er importeret endnu. ','Not all qualifying groups have been imported yet. '],['Udskriv','Print'],['kørere','drivers'],['Kørere','Drivers'],['Opdatér','Refresh'],['Bemærk –','Note –'],['placering i sidst kørte løb','position in last race run'],['må fratrækkes','may be deducted'],
     ['Heat 1-3','Heat 1-3'],['Startopstilling &amp; point','Start grid & points'],['Startopstilling & point','Start grid & points'],['Startopstilling','Start grid'],['Pointtabel','Points table']
   ];
   PHRASE.sort(function (a, b) { return b[0].length - a[0].length; });
