@@ -483,9 +483,17 @@ const GridEngine = (() => {
       }
       groupLists.push({ gi, list: valid });
     });
-    let qualOrder = [];
+    let qualOrder = [], qualMergeEff = cfg.qualMerge || 'time', qualMergeNote = null, qualMergePctDiff = null;
     if (qualImported.length) {
-      if ((cfg.qualMerge || 'time') === 'interleave' && groupLists.length > 1) {
+      let mergeEff = cfg.qualMerge || 'time', mergeNote = null, mergePctDiff = null;
+      const pctRule = +cfg.qualMergePct || 0, gWith = groupLists.filter(g => g.list.length);
+      if (mergeEff === 'time' && pctRule > 0 && gWith.length > 1) {
+        const fast = gWith.map(g => Math.min(...g.list.map(d => d.qualMs))), lo = Math.min(...fast), hi = Math.max(...fast);
+        mergePctDiff = (hi - lo) / lo * 100;
+        if (mergePctDiff > pctRule) { mergeEff = 'interleave'; mergeNote = `Kvalifikationsgrupperne er flettet efter placering, fordi forskellen mellem de hurtigste i grupperne (${mergePctDiff.toFixed(2).replace('.', ',')} %) er større end ${String(pctRule).replace('.', ',')} %.`; }
+      }
+      qualMergeEff = mergeEff; qualMergeNote = mergeNote; qualMergePctDiff = mergePctDiff;
+      if (mergeEff === 'interleave' && groupLists.length > 1) {
         const gl = groupLists.filter(g => g.list.length).sort((a, b) => a.list[0].qualMs - b.list[0].qualMs);
         const maxLen = Math.max(0, ...gl.map(g => g.list.length));
         for (let k = 0; k < maxLen; k++) for (const g of gl) if (g.list[k]) qualOrder.push(g.list[k]);
@@ -619,7 +627,7 @@ const GridEngine = (() => {
     }));
 
     return {
-      drivers, removed, D, N, max, fMax, qgAuto, champOrder, qualSessions, qualOrder, qualDone, qualImported: qualImported.length,
+      drivers, removed, D, N, max, fMax, qgAuto, champOrder, qualSessions, qualOrder, qualDone, qualMergeEff, qualMergeNote, qualMergePctDiff, qualImported: qualImported.length,
       grouped, G, heatSessions, heatsDone, heatsImported: heatsImported.length, heatRanking,
       preSessions, preDone, preImported: preImported.length, finalRanking, finalSessions,
       heatScale, preScale, lowBetter, warnings: [...new Set(W)]
@@ -673,7 +681,7 @@ const GridEngine = (() => {
     ];
   }
   function defaultConfig(N) {
-    return { maxPerGrid: 34, qualGroups: 0, qualMerge: 'time', heatGroups: 4, matrixText: matrixToText(defaultMatrix(4)), heatsNoGroups: 3, heatDrops: 0,
+    return { maxPerGrid: 34, qualGroups: 0, qualMerge: 'time', heatGroups: 4, matrixText: matrixToText(defaultMatrix(4)), heatsNoGroups: 3, heatDrops: 0, qualMergePct: 0,
       prefinalGroups: 2, maxPerFinal: 0, heatScaleId: 'orbits-low', prefinalScaleId: 'orbits-low', tiebreak: 'qualTime' };
   }
 
@@ -996,6 +1004,7 @@ function tabSetup(rc, R) {
     <label class="f">Antal kvalifikationsgrupper<select data-type="num" data-bind="${b('qualGroups')}"><option value="0" ${!(+c.qualGroups > 0) ? 'selected' : ''}>Automatisk – ${R.qgAuto} ${R.qgAuto === 1 ? 'gruppe' : 'grupper'} ved ${R.N} kørere</option>${[1, 2, 3, 4, 5, 6, 7, 8].map(n => `<option value="${n}" ${+c.qualGroups === n ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
     
     <label class="f">Kvalifikationsgrupper lægges sammen<select data-bind="${b('qualMerge')}"><option value="time" ${c.qualMerge === 'time' ? 'selected' : ''}>Efter tid (hurtigst forrest)</option><option value="interleave" ${c.qualMerge === 'interleave' ? 'selected' : ''}>Flettes efter placering</option></select></label>
+    ${c.qualMerge !== 'interleave' ? `<label class="f">1%-regel – flet efter placering, hvis forskel mellem de hurtigste i grupperne er over (%)<input type="number" data-type="num" min="0" step="0.1" data-bind="${b('qualMergePct')}" value="${+c.qualMergePct > 0 ? c.qualMergePct : ''}" placeholder="0 = fra"></label>` : ''}
   </div>
   <div class="note" style="margin-top:12px">${R.N} kørere ${R.grouped ? `er flere end ${R.max} → <b>heats køres i grupper</b>, prefinaler i grupper og der laves Finale A/B.` : `er højst ${R.max} → <b>ingen grupper</b>: alle kører sammen i heats, én prefinale og én finale.`}</div>
   ${R.grouped ? `<div class="grid2">
@@ -1012,7 +1021,7 @@ function tabSetup(rc, R) {
     <label class="f">Pointskala – prefinaler<select data-bind="${b('prefinalScaleId')}">${scaleOpts(c.prefinalScaleId)}</select></label>
     <label class="f">Antal heats der fratrækkes<input type="number" data-type="num" min="0" data-bind="${b('heatDrops')}" value="${c.heatDrops}"></label>
     <label class="f">Ved pointlighed<select data-bind="${b('tiebreak')}">
-      <option value="qualTime" ${c.tiebreak !== 'lastHeat' ? 'selected' : ''}>Hurtigste kvalifikationstid</option>
+      <option value="qualTime" ${c.tiebreak !== 'lastHeat' ? 'selected' : ''}>Kvalifikationsplacering</option>
       <option value="lastHeat" ${c.tiebreak === 'lastHeat' ? 'selected' : ''} ${R.grouped ? 'disabled' : ''}>Placering i sidst kørte heat${R.grouped ? ' (kun uden grupper)' : ''}</option></select></label>
   </div></div>
   <div class="row"><span style="flex:1"></span><button class="btn sm danger" data-act="rcDelete">Slet løbsklasse</button></div>`;
@@ -1072,7 +1081,8 @@ function tabQual(rc, R) {
   let merged = '';
   if (R.qualOrder.length) {
     merged = `<h2>Samlet kvalifikation ${R.qualDone ? '' : '<span class="pill w">ikke alle grupper importeret</span>'}</h2>
-    <div class="small muted" style="margin-bottom:8px">${R.qualSessions.length > 1 ? (rc.config.qualMerge === 'interleave' ? 'Flettet efter placering – gruppen med hurtigste 1\'er får 1, ' + (R.qualSessions.length + 1) + ', …' : 'Lagt sammen efter tid.') : ''} ${R.grouped ? `Heatgrupper fordeles på skift: 1→A, 2→B …` : ''}</div>
+    <div class="small muted" style="margin-bottom:8px">${R.qualSessions.length > 1 ? (R.qualMergeEff === 'interleave' ? 'Flettet efter placering – gruppen med hurtigste 1\'er får 1, ' + (R.qualSessions.length + 1) + ', …' : 'Lagt sammen efter tid.') : ''} ${R.grouped ? `Heatgrupper fordeles på skift: 1→A, 2→B …` : ''}</div>
+    ${R.qualMergeNote ? `<div class="note" style="margin-bottom:10px">⚠ ${esc(R.qualMergeNote)}</div>` : (+rc.config.qualMergePct > 0 && R.qualMergePctDiff != null ? `<div class="small muted" style="margin-bottom:8px">1%-regel (${esc(String(rc.config.qualMergePct).replace('.', ','))} %): forskel mellem de hurtigste i grupperne er ${R.qualMergePctDiff.toFixed(2).replace('.', ',')} % – lagt sammen efter tid.</div>` : '')}
     <div class="row" style="margin-bottom:10px"><button class="btn" data-act="printQualTotal">🖨 Samlet kvalifikation (PDF)</button>${pubBtn('pubQualTotal', '')}</div>
     <table class="t"><thead><tr><th class="num">Pl.</th><th class="num">Nr.</th><th>Navn</th>${R.qualSessions.length > 1 ? '<th class="c">Kval-grp</th>' : ''}<th class="num">Tid</th><th>Status</th>${R.grouped ? '<th class="c">Heatgruppe</th>' : ''}</tr></thead><tbody>
     ${R.qualOrder.map(d => `<tr class="${d.withdrawn ? 'wd' : ''}"><td class="num">${d.qualPos}</td><td class="num"><b>${esc(d.no)}</b></td><td>${esc(d.name)}</td>${R.qualSessions.length > 1 ? `<td class="c">${d.qualMoved ? `<span class="pill w" title="Sat i gruppe ${d.qualGroup}, kørte i gruppe ${d.qualMoved}">${d.qualGroup} → ${d.qualMoved}</span>` : d.qualGroup}</td>` : ''}
@@ -1105,7 +1115,7 @@ function standingsBlock(rc, R, stage) {
   return `<h2>${stage === 'heat' ? 'Samlet heatresultat' : 'Samlet efter heats + prefinaler'} ${done ? '' : '<span class="pill w">ikke alle importeret</span>'}</h2>
   <div class="row" style="margin-bottom:10px"><button class="btn" data-act="printPoints" data-arg="${stage}">🖨 Pointtabel (PDF)</button>${pubBtn('pubPoints', stage)}
     <button class="btn" data-act="csv" data-arg="${stage}">⬇ ${esc(csvName(rc, stage))}</button>
-    <span class="small muted">Gul = pointlighed (${R.grouped || rc.config.tiebreak !== 'lastHeat' ? 'afgjort på kvalifikationstid' : 'afgjort på sidste ' + nm.toLowerCase()})</span></div>
+    <span class="small muted">Gul = pointlighed (${R.grouped || rc.config.tiebreak !== 'lastHeat' ? 'afgjort på kvalifikationsplacering' : 'afgjort på sidste ' + nm.toLowerCase()})</span></div>
   <div style="overflow:auto"><table class="t"><thead><tr><th class="num">Pl.</th><th class="num">Nr.</th><th>Navn</th><th class="num">Kval</th>${head}<th class="num">Total</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`;
 }
 function tieText(rc, R, d, stage) {
@@ -1218,7 +1228,7 @@ function qualTotalSheet(rc, R) {
     const pg = pages.length > 1 ? ` · side ${pi + 1}/${pages.length}` : '';
     return `<div class="sheet ${land ? 'land' : ''}">${sheetHead(rc.name, 'Samlet kvalifikation', `${rows.length} kørere${pg}`)}
       <div class="sh-body"><table class="pts" style="font-size:${fs}mm"><thead><tr><th>Pl.</th><th>Nr.</th><th class="l">Navn</th>${multi ? '<th class="l">Klasse</th>' : ''}${groups ? '<th>Kval-grp</th>' : ''}<th>Tid</th><th>Status</th>${hg ? '<th>Heatgruppe</th>' : ''}</tr></thead><tbody>${body}</tbody></table>
-      <div class="legend">${groups ? (rc.config.qualMerge === 'interleave' ? 'Grupperne er flettet efter placering. ' : 'Grupperne er lagt sammen efter tid. ') : ''}${R.qualDone ? '' : 'Ikke alle kvalifikationsgrupper er importeret endnu. '}</div></div>${sheetFoot()}</div>`;
+      <div class="legend">${groups ? (R.qualMergeNote ? esc(R.qualMergeNote) + ' ' : R.qualMergeEff === 'interleave' ? 'Grupperne er flettet efter placering. ' : 'Grupperne er lagt sammen efter tid. ') : ''}${R.qualDone ? '' : 'Ikke alle kvalifikationsgrupper er importeret endnu. '}</div></div>${sheetFoot()}</div>`;
   });
   return { sheets, land };
 }
@@ -1233,7 +1243,7 @@ function pointsSheet(rc, R, stage) {
   const pages = []; for (let i = 0; i < rank.length; i += perPage) pages.push(rank.slice(i, i + perPage));
   if (!pages.length) pages.push([]);
   const rowH = Math.min(6.4, areaH / (Math.min(rank.length, perPage) + 1)), fs = Math.min(3.4, rowH * 0.62);
-  const tb = !R.grouped && rc.config.tiebreak === 'lastHeat' ? 'placering i sidst kørte løb' : 'hurtigste kvalifikationstid';
+  const tb = !R.grouped && rc.config.tiebreak === 'lastHeat' ? 'placering i sidst kørte løb' : 'kvalifikationsplacering';
   const title = stage === 'heat' ? 'Pointstilling efter heats' : 'Pointstilling efter heats + prefinaler';
   const sheets = pages.map((chunk, pi) => {
     const body = chunk.map(d => `<tr class="${tie(d) ? 'tie' : ''}" style="height:${rowH}mm"><td>${stage === 'heat' ? d.heatRank : d.finalRank}</td><td><b>${esc(d.no)}</b></td><td class="l nm">${esc(d.name)}</td>${multi ? `<td class="l">${esc(d.cls.replace(/^Rotax\s+/i, ''))}</td>` : ''}<td>${d.qualPos ?? ''}</td>
@@ -1707,7 +1717,7 @@ window.__gridtest = { get state() { return S; }, calc, ACT };
     'Maks. kørere pr. finale':'Max drivers per final','Maks. kørere pr. startopstilling':'Max drivers per start grid','Antal heats der fratrækkes':'Number of heats deducted','Point':'Points',
     'Startopstillinger og grupper':'Start grids and groups','Tilmeldingsklasser, der kører sammen på banen':'Registration classes running together on track','Rangeres efter mesterskab':'Ranked by championship',
     'Slet løbsklasse':'Delete race class','Kvalifikationsgrupper lægges sammen':'Qualifying groups are combined','Efter tid (hurtigst forrest)':'By time (fastest first)','Flettes efter placering':'Merged by position',
-    'Pointskala – heats':'Point scale – heats','Pointskala – prefinaler':'Point scale – prefinals','Ved pointlighed':'On equal points','Hurtigste kvalifikationstid':'Fastest qualifying time','Placering i sidst kørte heat':'Position in last heat run',
+    'Pointskala – heats':'Point scale – heats','Pointskala – prefinaler':'Point scale – prefinals','Ved pointlighed':'On equal points','Kvalifikationsplacering':'Qualifying position','Placering i sidst kørte heat':'Position in last heat run',
     'Lavpoint (0, 2, 3, 4 …) – som Orbits':'Low points (0, 2, 3, 4 …) – like Orbits','Samme som startopstilling':'Same as start grid','(ingen – alle lodtrækkes)':'(none – all drawn)','Automatisk – 1 gruppe ved 8 kørere':'Automatic',
     'Data fra GridControl':'Data from GridControl','Regler for ord i kommentaren':'Rules for words in the comment','Vises som':'Displayed as','Kørselsretning ↑':'Driving direction ↑','Bemærkning':'Remark','Kilde: Orbits':'Source: Orbits',
     'Løbet':'Race','Tilmeldinger':'Registrations','Mesterskabsstilling':'Championship standings','Pl':'Pos.','Heat':'Heat','Finale A':'Final A','Finale B':'Final B','Logo i bunden (fx arrangør)':'Footer logo (e.g. organiser)','Logo højre (fx Rotax)':'Right logo (e.g. Rotax)','Logo venstre':'Left logo',
@@ -1761,13 +1771,13 @@ window.__gridtest = { get state() { return S; }, calc, ACT };
     ['– tiden tæller i den gruppe, han kørte i.','– the time counts in the group he ran in.'],['kører to gange.','appears twice.'],['kører ikke.','is not running.'],
     ['Kommentar-regler','Comment rules'],['Heatmatrix – én linje pr. heat, grupper der kører sammen adskilt med komma','Heat matrix – one line per heat, groups running together separated by commas'],
     ['Heatgrupper fordeles på skift: 1→A, 2→B …','Heat groups are distributed in turn: 1→A, 2→B …'],['Finale A først, derefter Finale B','Final A first, then Final B'],
-    ['Pointlighed (gul) afgøres af','Equal points (yellow) decided by'],['afgjort på kvalifikationstid','decided on qualifying time'],['afgjort på sidste','decided on the last'],
+    ['Pointlighed (gul) afgøres af','Equal points (yellow) decided by'],['afgjort på kvalifikationsplacering','decided on qualifying time'],['afgjort på sidste','decided on the last'],
     ['Slet ALLE data (tilmeldinger, resultater, opsætning) og start forfra?','Delete ALL data (registrations, results, setup) and start over?'],['Tag evt. en backup først.','Take a backup first if needed.'],
     ['Erstat alle data i denne browser med backupfilen?','Replace all data in this browser with the backup file?'],['Det er ikke en backupfil fra dette værktøj.','This is not a backup file from this tool.'],
     ['Slet løbsklassen','Delete race class'],['ingen grupper','no groups'],['alle kører sammen i heats, én prefinale og én finale.','everyone runs together in heats, one prefinal and one final.'],
     ['rangeres efter','ranked by'],['er højst','≤'],['pr. startopstilling','per start grid'],['maks.','max.'],['kørere med','drivers with'],['kvitterede bemærkninger','acknowledged remarks'],
     ['Mesterskabsstilling for','Championship standings for'],['klasser indlæst.','classes loaded.'],['tilmeldinger indlæst.','registrations loaded.'],['resultater indlæst.','results loaded.'],['publiceret på','published on'],
-    ['Grupperne er flettet efter placering. ','The groups are merged by position. '],['Grupperne er lagt sammen efter tid. ','The groups are combined by time. '],['Ikke alle kvalifikationsgrupper er importeret endnu. ','Not all qualifying groups have been imported yet. '],['Udskriv','Print'],['kørere','drivers'],['Kørere','Drivers'],['Opdatér','Refresh'],['Bemærk –','Note –'],['placering i sidst kørte løb','position in last race run'],['må fratrækkes','may be deducted'],
+    ['Grupperne er flettet efter placering. ','The groups are merged by position. '],['Grupperne er lagt sammen efter tid. ','The groups are combined by time. '],['Ikke alle kvalifikationsgrupper er importeret endnu. ','Not all qualifying groups have been imported yet. '],['afgjort på kvalifikationsplacering','decided on qualifying position'],['Kvalifikationsgrupperne er flettet efter placering, fordi forskellen mellem de hurtigste i grupperne (','The qualifying groups are merged by position because the difference between the fastest in the groups ('],[') er større end ',') is greater than '],['1%-regel – flet efter placering, hvis forskel mellem de hurtigste i grupperne er over (%)','1% rule – merge by position if the difference between the fastest in the groups exceeds (%)'],['0 = fra','0 = off'],['forskel mellem de hurtigste i grupperne er','difference between the fastest in the groups is'],['lagt sammen efter tid.','combined by time.'],['1%-regel','1% rule'],['Udskriv','Print'],['kørere','drivers'],['Kørere','Drivers'],['Opdatér','Refresh'],['Bemærk –','Note –'],['placering i sidst kørte løb','position in last race run'],['må fratrækkes','may be deducted'],
     ['Heat 1-3','Heat 1-3'],['Startopstilling &amp; point','Start grid & points'],['Startopstilling & point','Start grid & points'],['Startopstilling','Start grid'],['Pointtabel','Points table']
   ];
   PHRASE.sort(function (a, b) { return b[0].length - a[0].length; });
