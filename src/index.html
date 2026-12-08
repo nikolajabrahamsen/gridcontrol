@@ -11130,6 +11130,12 @@ function App(){
     if(!sb){return;}
     let channel,profChannel,penaltyChannel,signalChannel,notifChannel,regChannel,importedChannel,kartRegChannel,standingsChannel,techPdfChannel;
     (async()=>{
+      // Restore a saved login FIRST (fast), so the login screen is never shown while the big data load runs
+      try{
+        const {data:s0}=await sb.auth.getSession();const uid0=s0?.session?.user?.id;
+        if(uid0){const {data:p0}=await sb.from("profiles").select("*").eq("id",uid0).maybeSingle();if(p0)dispatch({type:"LOGIN",payload:rowToUser(p0)});}
+      }catch(e){console.warn("Early login restore failed:",e);}
+      setRestoringLogin(false);
       // Fetch Auth profiles
       const profiles=await loadProfiles();
       dispatch({type:"SET_PROFILES",payload:profiles});
