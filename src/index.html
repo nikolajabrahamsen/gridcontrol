@@ -11040,6 +11040,10 @@ function App(){
   const stateRef=useRef(state);
   useEffect(()=>{stateRef.current=state;},[state]);
   const [sync,setSync]=useState(sb?"loading":"local");
+  // True while a saved login is being restored on startup, so the login screen isn't flashed (and mistaken for a real logout)
+  // when coming back from Startopstilling/Scanning, which reload the whole app.
+  const [restoringLogin,setRestoringLogin]=useState(()=>{try{return !!(sb&&localStorage.getItem("gridcontrol-auth"));}catch(e){return false;}});
+  useEffect(()=>{if(!restoringLogin)return;const tm=setTimeout(()=>setRestoringLogin(false),20000);return()=>clearTimeout(tm);},[restoringLogin]);
   // Detects a password-recovery link: clicking the link Supabase emails silently signs the browser
   // into a special recovery session, and its JS client fires this specific auth event when that
   // happens (detected automatically from the URL — no manual token parsing needed). Without
@@ -11330,6 +11334,7 @@ function App(){
         if(prof){loggedInProfile=prof;dispatch({type:"LOGIN",payload:rowToUser(prof)});}
       }
       loaded.current=loadSucceeded;
+      setRestoringLogin(false);
 
       // Path A: Clear front fairing images older than 30 days (only when an admin opens the app)
       if(loggedInProfile?.is_admin){
@@ -11862,7 +11867,7 @@ function App(){
     <div style={{width:"100%",height:"100vh",overflow:"hidden"}}>
       {DEMO_MODE&&<DemoBar state={state} dispatch={dispatch}/>}
       <div style={{width:"100%",height:DEMO_MODE?"calc(100vh - 40px)":"100%",position:"relative",overflow:"hidden"}}>
-      {(u?.isAdmin||u?.type==="admin"||u?.isSubAdmin)?<AdminApp state={state} dispatch={dispatchWithLogout}/>:<UserApp state={state} dispatch={dispatchWithLogout}/>}
+      {(!u&&restoringLogin)?<div style={{width:"100%",height:"100%",display:"flex",alignItems:"center",justifyContent:"center",background:state.uiPrefs?.theme==="light"?LIGHT_THEME.bg:DARK_THEME.bg,color:state.uiPrefs?.theme==="light"?"#444":"#aaa",fontFamily:"sans-serif",letterSpacing:2,fontWeight:700}}>GRIDCONTROL …</div>:(u?.isAdmin||u?.type==="admin"||u?.isSubAdmin)?<AdminApp state={state} dispatch={dispatchWithLogout}/>:<UserApp state={state} dispatch={dispatchWithLogout}/>}
       </div>
       {!DEMO_MODE&&isRealAuthUser(u)&&u.notifPrefs?.consent?.version!==LEGAL_VERSION&&<ConsentGate u={u} dispatch={dispatchWithLogout} onLogout={logout}/>}
       <SyncBlockOverlay status={sync}/>
