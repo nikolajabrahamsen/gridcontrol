@@ -1620,6 +1620,8 @@ function chRound() {
   const sid = chSeriesId(), evs = (CTX.app.data.events || []).filter(e => e.seriesId === sid).sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')) || (+a.id - +b.id));
   const i = evs.findIndex(e => String(e.id) === String(CTX.evId)); return i < 0 ? 1 : i + 1;
 }
+const chSeriesEvents = () => { const sid = chSeriesId(); return sid == null ? [] : (CTX.app.data.events || []).filter(e => e.seriesId === sid); };
+const chTotal = () => chSeriesEvents().length || +CH.settings.totalRounds || 6;
 const chClassNames = () => { const out = []; S.raceClasses.forEach(rc => { out.push(rc.name); if (rc.members.length > 1) rc.members.forEach(m => out.push(m)); }); return [...new Set(out)]; };
 const chExcl = (nr, cls) => CH.excluded.some(e => String(e.nr).trim() === String(nr).trim() && (!e.cls || e.cls === cls));
 const chSanc = (nr, round, cls, key) => CH.sanctions.some(x => String(x.nr).trim() === String(nr).trim() && +x.round === +round && (!x.cls || x.cls === cls) && x[key]);
@@ -1724,7 +1726,7 @@ function viewChamp() {
   const cur = chRound(), serName = ((CTX.app.data.raceSeries || []).find(s => s.id === sid) || {}).name || '';
   let h = `<h1>Mesterskab <span class="muted" style="font-size:14px;font-weight:600">${esc(serName)}</span></h1>
     <div class="row" style="margin-bottom:12px;align-items:flex-end;gap:14px">
-      <label class="f" style="margin:0">Dette løb er afdeling<select data-act2="champRound">${Array.from({ length: Math.max(+CH.settings.totalRounds || 6, cur) }, (_, i) => `<option value="${i + 1}" ${cur === i + 1 ? 'selected' : ''}>${i + 1}. afdeling</option>`).join('')}</select></label>
+      <label class="f" style="margin:0">Dette løb er afdeling<select data-act2="champRound">${Array.from({ length: Math.max(chTotal(), cur) }, (_, i) => `<option value="${i + 1}" ${cur === i + 1 ? 'selected' : ''}>${i + 1}. afdeling</option>`).join('')}</select></label>
       <div class="tabs" style="margin:0;border:0">${tabs.map(([k, l]) => `<a class="${chUI.tab === k ? 'on' : ''}" data-act="champTab" data-arg="${k}">${l}</a>`).join('')}</div></div>`;
   if (chUI.tab === 'rules') return h + champRules();
   if (chUI.tab === 'scheme') return h + champScheme();
@@ -1745,7 +1747,7 @@ function champRules() {
   const s = CH.settings, ro = !CTX.canEdit ? 'disabled' : '', cls = chClassNames();
   const clsSel = (path, v) => `<select data-champ="${path}" ${ro}><option value="">Alle klasser</option>${cls.map(n => `<option ${n === v ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>`;
   return `<div class="card"><h2>Mesterskabsregler</h2><div class="grid2">
-    <label class="f">Antal afdelinger i alt<input type="number" data-type="num" min="1" max="12" data-champ="settings.totalRounds" value="${s.totalRounds}" ${ro}></label>
+    <label class="f">Antal afdelinger i alt<input type="text" value="${chTotal()} (fra kalenderen)" disabled title="Tælles automatisk ud fra løbene i serien i kalenderen"></label>
     <label class="f">Antal resultater der fratrækkes<input type="number" data-type="num" min="0" max="4" data-champ="settings.drop" value="${s.drop}" ${ro}></label>
     <label class="f">Fratræk-metode<select data-champ="settings.dropMode" ${ro}><option value="per_segment" ${s.dropMode !== 'overall' ? 'selected' : ''}>Pr. segment (dårligste Kval, Heat, Pre og Finale hver for sig)</option><option value="overall" ${s.dropMode === 'overall' ? 'selected' : ''}>Samlet (de n dårligste resultater uanset segment)</option></select></label>
     <label class="f">Tiebreaker ved pointlighed<select data-champ="settings.tiebreak" ${ro}>${[['last_finale', 'Resultat i seneste finale'], ['finale', 'Flest finalepoint (total)'], ['most_wins', 'Flest rundesejre (finale)'], ['total', 'Højeste samlede total']].map(([v, l]) => `<option value="${v}" ${s.tiebreak === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label></div></div>
@@ -1974,6 +1976,7 @@ window.__gridtest = { get state() { return S; }, calc, ACT };
     'Højeste samlede total':'Highest overall total'
   };
   var PHRASE = [
+    ['(fra kalenderen)','(from the calendar)'],
     ['Pr. segment (dårligste Kval, Heat, Pre og Finale hver for sig)','Per segment (worst Qual, Heat, Pre and Final each separately)'],
     ['Samlet (de n dårligste resultater uanset segment)','Overall (the n worst results regardless of segment)'],
     ['Dette løb er ikke knyttet til en serie – mesterskabet hører til serien.','This race is not linked to a series – the championship belongs to the series.'],
