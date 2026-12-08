@@ -837,7 +837,7 @@ function progress(rc) {
 }
 function navHTML() {
   const a = (v, label, extra = '') => `<a class="${S.ui.view === v ? 'on' : ''}" data-act="view" data-arg="${v}">${label}${extra}</a>`;
-  let h = a('event', '🏁 Løb & import') + a('scales', '🔢 Pointskalaer');
+  let h = a('event', '🏁 Løb & import') + a('scales', '🔢 Pointskalaer') + `<a class="${S.ui.view === 'champ' ? 'on' : ''}" data-act="champ">🏆 Mesterskab</a>`;
   h += `<div class="sec">Klasser</div>`;
   if (!S.raceClasses.length) h += `<div class="small muted" style="padding:4px 10px">Importér tilmeldinger for at se klasserne.</div>`;
   for (const rc of S.raceClasses) {
@@ -1418,7 +1418,7 @@ function render() {
   $('#nav').innerHTML = navHTML();
   const v = S.ui.view;
   const scroll = $('#main').scrollTop;
-  $('#main').innerHTML = v === 'scales' ? viewScales() : v === 'rc' ? viewRC() : viewEvent();
+  $('#main').innerHTML = v === 'scales' ? viewScales() : v === 'champ' ? viewChamp() : v === 'rc' ? viewRC() : viewEvent();
   $('#main').scrollTop = scroll;
   $('#evname').textContent = S.event.name || '';
 }
@@ -1448,7 +1448,7 @@ function gate(msg, html) { const g = $('#gate'); if (!msg && !html) { g.style.di
 
 function pieces() {
   const o = {}; const e = S.event;
-  o.event = { timingChief: e.timingChief, raceDirector: e.raceDirector, turn1: e.turn1, logoLeft: e.logoLeft, logoRight: e.logoRight, logoFooter: e.logoFooter };
+  o.event = { timingChief: e.timingChief, raceDirector: e.raceDirector, turn1: e.turn1, logoLeft: e.logoLeft, logoRight: e.logoRight, logoFooter: e.logoFooter, champRound: e.champRound };
   o.scales = S.scales;
   S.raceClasses.forEach(rc => { o['rc:' + rc.id] = rc; });
   return o;
@@ -1594,6 +1594,213 @@ async function boot() {
     const vis = () => { if (document.visibilityState === 'visible') { pull(false); } }; document.addEventListener('visibilitychange', vis); window.addEventListener('focus', vis);
   } catch (e) { console.error(e); gate('Kunne ikke indlæse fra GridControl: ' + e.message); }
 }
+/* ── Mesterskab: live beregning (port af RMC DK-beregneren) ───────────────────────────── */
+const CH_SEGS = ['kval', 'heats', 'pre', 'fin'], CH_LBL = { kval: 'Kval', heats: 'Heats', pre: 'Pre', fin: 'Finale' };
+const CH_FIN = [165, 162, 160, 159, 158, 157, 156, 155, 154, 153, 152, 151, 150, 149, 148, 147, 146, 145, 144, 143, 142, 141, 140, 139, 138, 137, 136, 135, 134, 133, 132, 131, 130, 129, 128, 127, 126, 125, 124, 123, 122, 121, 120, 119, 118, 117, 116, 115, 114, 113, 112, 111, 110, 109, 108, 107, 106, 105, 104, 103, 102, 101, 100, 99, 98, 97, 96, 95, 94, 93, 92, 91], CH_OTH = [100, 98, 97, 96, 95, 94, 93, 92, 91, 90, 89, 88, 87, 86, 85, 84, 83, 82, 81, 80, 79, 78, 77, 76, 75, 74, 73, 72, 71, 70, 69, 68, 67, 66, 65, 64, 63, 62, 61, 60, 59, 58, 57, 56, 55, 54, 53, 52, 51, 50, 49, 48, 47, 46, 45, 44, 43, 42, 41, 40, 39, 38, 37, 36, 35, 34, 33, 32, 31, 30, 29, 28];
+const chDefaults = () => ({ settings: { totalRounds: 6, drop: 1, dropMode: 'per_segment', tiebreak: 'last_finale' },
+  scheme: { kval: CH_OTH.slice(), heats: CH_OTH.slice(), pre: CH_OTH.slice(), fin: CH_FIN.slice() }, excluded: [], sanctions: [] });
+let CH = chDefaults(), chTimer = null; const chUI = { tab: 'table', cls: '', mode: 'detail' };
+const chSeriesId = () => { const ev = evById(CTX.evId); return ev && ev.seriesId != null ? ev.seriesId : null; };
+async function champLoad() {
+  const sid = chSeriesId(); CH = chDefaults(); if (sid == null) return;
+  const r = await sb.from(TBL).select('data').eq('event_id', 'series:' + sid).eq('key', 'champ').maybeSingle();
+  if (r.data && r.data.data) { const d = r.data.data, b = chDefaults(); CH = { ...b, ...d, settings: { ...b.settings, ...(d.settings || {}) }, scheme: { ...b.scheme, ...(d.scheme || {}) }, excluded: d.excluded || [], sanctions: d.sanctions || [] }; }
+}
+function champSaveSoon() {
+  if (!CTX.canEdit) return; clearTimeout(chTimer); setSaved('Gemmer …');
+  chTimer = setTimeout(async () => {
+    const sid = chSeriesId(); if (sid == null) return;
+    const r = await sb.from(TBL).upsert({ event_id: 'series:' + sid, key: 'champ', data: JSON.parse(JSON.stringify(CH)), updated_by: CTX.session.user.id, updated_at: new Date().toISOString() }, { onConflict: 'event_id,key' });
+    if (r.error) { console.error(r.error); setSaved('⚠ Ikke gemt'); toast('Kunne ikke gemme mesterskabsregler: ' + r.error.message + ' – kør startgrid.sql i Supabase igen.', true); } else setSaved('Gemt ' + new Date().toLocaleTimeString('da-DK', { hour: '2-digit', minute: '2-digit', second: '2-digit' }));
+  }, 600);
+}
+const chPts = (seg, pos) => (CH.scheme[seg] && CH.scheme[seg][pos - 1]) || 0;
+function chRound() {
+  if (+S.event.champRound > 0) return +S.event.champRound;
+  const sid = chSeriesId(), evs = (CTX.app.data.events || []).filter(e => e.seriesId === sid).sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')) || (+a.id - +b.id));
+  const i = evs.findIndex(e => String(e.id) === String(CTX.evId)); return i < 0 ? 1 : i + 1;
+}
+const chClassNames = () => { const out = []; S.raceClasses.forEach(rc => { out.push(rc.name); if (rc.members.length > 1) rc.members.forEach(m => out.push(m)); }); return [...new Set(out)]; };
+const chExcl = (nr, cls) => CH.excluded.some(e => String(e.nr).trim() === String(nr).trim() && (!e.cls || e.cls === cls));
+const chSanc = (nr, round, cls, key) => CH.sanctions.some(x => String(x.nr).trim() === String(nr).trim() && +x.round === +round && (!x.cls || x.cls === cls) && x[key]);
+function chLive(rc, R) {
+  const L = { kval: null, heats: null, pre: null, fin: null }, mk = (d, no) => ({ no: d ? d.no : no, name: d ? d.name : '', cls: d ? d.cls : '' });
+  if (R.qualDone) L.kval = R.qualOrder.map(d => mk(d));
+  if (R.heatsDone) L.heats = R.heatRanking.map(d => mk(d));
+  if (R.preDone) L.pre = R.preSessions.flatMap(s => resultRows(rc, R, s)).map(x => mk(x.d, x.r.no));
+  if (R.finalSessions.length && R.finalSessions.every(s => rc.results[s.key])) L.fin = finalCombinedRows(rc, R).map(x => mk(x.d, x.r.no));
+  return L;
+}
+function chDropped(p, rounds, nr, cls, pend, cur) {
+  const out = {}; CH_SEGS.forEach(s => out[s] = new Set()); const n = +CH.settings.drop || 0; if (n <= 0) return out;
+  const val = (seg, r) => p[seg][r] == null ? 0 : p[seg][r], locked = r => chSanc(nr, r, cls, 'locked');
+  const dv = (seg, r) => locked(r) ? Infinity : val(seg, r), rs = seg => rounds.filter(r => !(r === cur && pend[seg]));
+  if (CH.settings.dropMode === 'overall') {
+    const all = []; CH_SEGS.forEach(seg => rs(seg).forEach(r => all.push({ seg, r, v: dv(seg, r) })));
+    if (all.length <= 1) return out; all.sort((a, b) => a.v - b.v);
+    for (let i = 0; i < Math.min(n, all.length - 1); i++) if (all[i].v !== Infinity) out[all[i].seg].add(all[i].r);
+  } else CH_SEGS.forEach(seg => {
+    const r2 = rs(seg); if (r2.length <= 1) return; const e = r2.map(r => [r, dv(seg, r)]).sort((a, b) => a[1] - b[1]);
+    for (let i = 0; i < Math.min(n, r2.length - 1); i++) if (e[i][1] !== Infinity) out[seg].add(e[i][0]);
+  });
+  return out;
+}
+function chCompute(className) {
+  const sid = chSeriesId(), raw = ((CTX.app.champ || {})[sid] || {})[className], cur = chRound();
+  const rc = S.raceClasses.find(r => r.name === className) || S.raceClasses.find(r => r.members.includes(className));
+  const sub = rc && rc.name !== className ? className : null, map = new Map();
+  const ensure = (nr, name) => { nr = String(nr); if (!map.has(nr)) map.set(nr, { nr, navn: name || '', names: new Set(), p: { kval: {}, heats: {}, pre: {}, fin: {} } }); const e = map.get(nr); if (name) { e.names.add(String(name).trim().toLowerCase().replace(/\s+/g, ' ')); if (!e.navn) e.navn = name; } return e; };
+  const num = v => { const n = parseFloat(String(v == null ? '' : v).replace(',', '.')); return isNaN(n) ? null : n; };
+  let L = null, any = false; const pend = {};
+  if (rc) { L = chLive(rc, calc(rc)); any = CH_SEGS.some(s => L[s]); }
+  const rawRounds = (raw && raw.rounds || []).map(Number), hist = rawRounds.filter(r => r !== cur || !any);
+  ((raw && raw.rows) || []).forEach(row => { const e = ensure(row.nr, row.name);
+    rawRounds.forEach(rn => { const sg = (row.segs && row.segs[rn]) || {}; const live = rn === cur && any;
+      [['kval', 'kval'], ['heats', 'heats'], ['pre', 'pre'], ['fin', 'finale']].forEach(([k, f]) => { e.p[k][rn] = live ? undefined : num(sg[f]); if (live) e['raw_' + k] = e['raw_' + k] || {}, e['raw_' + k][rn] = num(sg[f]); }); }); });
+  if (any) CH_SEGS.forEach(seg => {
+    const list = L[seg];
+    if (!list) { const hasRaw = rawRounds.includes(cur); pend[seg] = !hasRaw;
+      if (hasRaw) map.forEach(e => { if (e['raw_' + seg] && e['raw_' + seg][cur] !== undefined) e.p[seg][cur] = e['raw_' + seg][cur]; }); return; }
+    let rows = list.filter(d => !chExcl(d.no, className) && !chSanc(d.no, cur, className, 'remove'));
+    if (sub) rows = rows.filter(d => d.cls === sub);
+    rows.forEach((d, i) => { ensure(d.no, d.name).p[seg][cur] = chPts(seg, i + 1); });
+  });
+  const rounds = [...new Set([...hist, ...(any ? [cur] : [])])].sort((a, b) => a - b);
+  const list = []; map.forEach(e => { if (chExcl(e.nr, className)) return;
+    CH_SEGS.forEach(seg => rounds.forEach(r => { if (e.p[seg][r] === undefined) e.p[seg][r] = null; }));
+    const dropped = chDropped(e.p, rounds, e.nr, className, pend, cur); let gt = 0, gd = 0; const rt = {};
+    rounds.forEach(r => { rt[r] = 0; CH_SEGS.forEach(seg => { const v = e.p[seg][r]; if (v != null) { gt += v; rt[r] += v; if (!dropped[seg].has(r)) gd += v; } }); });
+    const fin = e.p.fin, finArr = Object.entries(fin).filter(([, v]) => v != null).sort((a, b) => b[0] - a[0]);
+    list.push({ ...e, dropped, grandTotal: gt, grandWithDrop: gd, roundTotals: rt, lastFin: finArr.length ? finArr[0][1] : 0,
+      finPts: Object.entries(fin).reduce((s, [r, v]) => s + (v != null && !dropped.fin.has(+r) ? v : 0), 0) }); });
+  const last = rounds.length ? rounds[rounds.length - 1] : null, tb = CH.settings.tiebreak;
+  list.sort((a, b) => {
+    if (b.grandWithDrop !== a.grandWithDrop) return b.grandWithDrop - a.grandWithDrop;
+    if (tb === 'last_finale') { const x = last != null && a.p.fin[last] != null ? a.p.fin[last] : 0, y = last != null && b.p.fin[last] != null ? b.p.fin[last] : 0; if (x !== y) return y - x; return b.lastFin - a.lastFin; }
+    if (tb === 'most_wins') { const w = d => { const v = Object.values(d.p.fin).filter(z => z != null); const m = Math.max(...v, -1); return v.filter(z => z === m).length; }; return w(b) - w(a); }
+    if (tb === 'total') return b.grandTotal - a.grandTotal;
+    return b.finPts - a.finPts;
+  });
+  return { list, rounds, pend, cur, live: any, className, rc, sub };
+}
+function chTable(c, mode, forPrint) {
+  const { list, rounds, pend, cur } = c, drop = +CH.settings.drop > 0, seg4 = CH_SEGS;
+  const rl = r => r === cur && c.live ? `${r}. Afdeling <span class="chlive">live</span>` : `${r}. Afdeling`;
+  const cell = (e, r, seg) => { const v = e.p[seg][r]; const dr = e.dropped[seg].has(r); const pe = r === cur && pend[seg];
+    return `<td class="${seg === 'kval' ? 'rd' : ''}${seg === 'fin' ? ' fn' : ''}" style="${dr ? 'text-decoration:line-through;color:#9ca3af' : v == null ? 'color:#c4c8cf' : ''}">${v == null ? (pe ? '·' : '–') : v}</td>`; };
+  let h = `<table class="${forPrint ? 'pts' : 't chtab'}"><thead>`;
+  if (mode === 'compact') {
+    h += `<tr><th class="num">Pl.</th><th class="num">Nr.</th><th>Navn</th>${rounds.map(r => `<th class="num">${rl(r)}</th>`).join('')}<th class="num">Total</th>${drop ? '<th class="num">Med fratræk</th>' : ''}</tr></thead><tbody>`;
+    list.forEach((e, i) => { h += `<tr><td class="num"><b>${i + 1}</b></td><td class="num"><b>${esc(e.nr)}</b></td><td class="l nm">${esc(e.navn)}${e.names.size > 1 ? ' <span class="pill w">navne</span>' : ''}</td>${rounds.map(r => `<td class="num">${e.roundTotals[r]}</td>`).join('')}<td class="num">${e.grandTotal}</td>${drop ? `<td class="num"><b>${e.grandWithDrop}</b></td>` : ''}</tr>`; });
+    return h + '</tbody></table>';
+  }
+  h += `<tr><th class="num" rowspan="2">Pl.</th><th class="num" rowspan="2">Nr.</th><th rowspan="2">Navn</th>${rounds.map(r => `<th colspan="4" class="rd">${rl(r)}</th>`).join('')}<th rowspan="2" class="num">Total</th>${drop ? '<th rowspan="2" class="num">Med fratræk</th>' : ''}</tr><tr>${rounds.map(() => seg4.map((s, i) => `<th class="${i === 0 ? 'rd' : ''}">${CH_LBL[s]}</th>`).join('')).join('')}</tr></thead><tbody>`;
+  list.forEach((e, i) => { h += `<tr><td class="num"><b>${i + 1}</b></td><td class="num"><b>${esc(e.nr)}</b></td><td class="l nm">${esc(e.navn)}${e.names.size > 1 ? ' <span class="pill w">navne</span>' : ''}</td>${rounds.map(r => seg4.map(s => cell(e, r, s)).join('')).join('')}<td class="num">${e.grandTotal}</td>${drop ? `<td class="num"><b>${e.grandWithDrop}</b></td>` : ''}</tr>`; });
+  return h + '</tbody></table>';
+}
+function champSheets(c, mode) {
+  const rows = c.list, nR = c.rounds.length, cols = mode === 'compact' ? 3 + nR + 2 : 3 + nR * 4 + 2;
+  const areaH = 209.5 - 9 - 22 - 13 - 17 - 12, perPage = Math.max(8, Math.floor((areaH - 10) / 4.6));
+  const pages = []; for (let i = 0; i < rows.length; i += perPage) pages.push(rows.slice(i, i + perPage)); if (!pages.length) pages.push([]);
+  const rowH = Math.min(6, (areaH - 10) / (Math.min(rows.length, perPage) + 1)), fs = Math.min(3.2, rowH * 0.6, cols > 20 ? 2.5 : 3.2);
+  return pages.map((chunk, pi) => { let startIdx = pi * perPage;
+    const sub = { ...c, list: chunk }; const html = chTable(sub, mode, true).replace(/<tr>(<td class="num"><b>)(\d+)(<\/b>)/g, (m, a, n, z) => `<tr style="height:${rowH}mm">${a}${+n + startIdx}${z}`);
+    const pg = pages.length > 1 ? ` · side ${pi + 1}/${pages.length}` : '';
+    return `<div class="sheet land">${sheetHead(c.className, `Mesterskab efter ${c.rounds[c.rounds.length - 1] || ''}. afdeling${c.live ? ' (live)' : ''}`, `${rows.length} kørere${pg}`)}
+      <div class="sh-body"><div style="font-size:${fs}mm" class="chprint">${html}</div>
+      <div class="legend">${+CH.settings.drop > 0 ? 'Overstreget = fratræk. ' : ''}${c.live && Object.values(c.pend).some(Boolean) ? 'Afdeling ' + c.cur + ' er ikke færdig – endnu ikke kørte segmenter er markeret med ·. ' : ''}</div></div>${sheetFoot()}</div>`; });
+}
+function chExportData(c) {
+  const drop = +CH.settings.drop > 0, f = v => v == null ? '' : String(v);
+  return { rounds: c.rounds, hasDrop: drop, rows: c.list.map((e, i) => ({ pos: i + 1, nr: e.nr, name: e.navn,
+    segs: Object.fromEntries(c.rounds.map(r => [r, { kval: f(e.p.kval[r]), heats: f(e.p.heats[r]), pre: f(e.p.pre[r]), finale: f(e.p.fin[r]),
+      dropped: { kval: e.dropped.kval.has(r), heats: e.dropped.heats.has(r), pre: e.dropped.pre.has(r), finale: e.dropped.fin.has(r) } }])),
+    total: String(e.grandTotal), drop: drop ? String(e.grandWithDrop) : null })) };
+}
+function viewChamp() {
+  const sid = chSeriesId(), tabs = [['table', 'Stilling'], ['rules', 'Regler'], ['scheme', 'Pointskema']];
+  if (sid == null) return `<div class="empty-state">Dette løb er ikke knyttet til en serie – mesterskabet hører til serien.</div>`;
+  const names = chClassNames(); if (!chUI.cls || !names.includes(chUI.cls)) chUI.cls = names[0] || '';
+  const cur = chRound(), serName = ((CTX.app.data.raceSeries || []).find(s => s.id === sid) || {}).name || '';
+  let h = `<h1>Mesterskab <span class="muted" style="font-size:14px;font-weight:600">${esc(serName)}</span></h1>
+    <div class="row" style="margin-bottom:12px;align-items:flex-end;gap:14px">
+      <label class="f" style="margin:0">Dette løb er afdeling<select data-act2="champRound">${Array.from({ length: Math.max(+CH.settings.totalRounds || 6, cur) }, (_, i) => `<option value="${i + 1}" ${cur === i + 1 ? 'selected' : ''}>${i + 1}. afdeling</option>`).join('')}</select></label>
+      <div class="tabs" style="margin:0;border:0">${tabs.map(([k, l]) => `<a class="${chUI.tab === k ? 'on' : ''}" data-act="champTab" data-arg="${k}">${l}</a>`).join('')}</div></div>`;
+  if (chUI.tab === 'rules') return h + champRules();
+  if (chUI.tab === 'scheme') return h + champScheme();
+  const c = chUI.cls ? chCompute(chUI.cls) : null;
+  h += `<div class="row" style="margin-bottom:10px;align-items:flex-end;gap:10px;flex-wrap:wrap">
+    <label class="f" style="margin:0;min-width:240px">Klasse<select data-act2="champCls">${names.map(n => `<option ${n === chUI.cls ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>
+    <div class="row" style="gap:4px"><button class="btn sm ${chUI.mode === 'detail' ? 'pri' : ''}" data-act="champMode" data-arg="detail">Detaljeret</button><button class="btn sm ${chUI.mode === 'compact' ? 'pri' : ''}" data-act="champMode" data-arg="compact">Kompakt</button></div>
+    <button class="btn" data-act="champPrint">🖨 Udskriv / PDF</button>${pubBtn('champPub', '', '📤 Publicér')}
+    <span style="flex:1"></span><button class="btn" data-act="champExport" title="Skriver stillingerne for alle klasser i dette løb til Mesterskab i hovedappen">⬆ Eksportér til Mesterskab</button></div>`;
+  if (!c || !c.list.length) return h + `<div class="empty-state">Ingen data for ${esc(chUI.cls)} endnu – importér tidligere afdelinger under Admin → Mesterskab, og kør afdelingen her.</div>`;
+  const pendNames = CH_SEGS.filter(s => c.pend[s]).map(s => CH_LBL[s]);
+  h += `<div class="small muted" style="margin-bottom:8px">${c.list.length} kørere · ${c.rounds.length} afdelinger${c.live ? ` · afdeling ${c.cur} er live${pendNames.length ? ' (mangler: ' + pendNames.join(', ') + ')' : ''}` : ` · afdeling ${c.cur} har ingen resultater her endnu`}${+CH.settings.drop > 0 ? ` · ${CH.settings.drop} fratræk pr. ${CH.settings.dropMode === 'overall' ? 'samlet' : 'segment'}` : ''}</div>
+    <div style="overflow-x:auto">${chTable(c, chUI.mode, false)}</div>
+    ${+CH.settings.drop > 0 ? '<div class="small muted" style="margin-top:6px"><s>nn</s> = fratræk · · = segment ikke kørt endnu · – = ikke deltaget</div>' : ''}`;
+  return h;
+}
+function champRules() {
+  const s = CH.settings, ro = !CTX.canEdit ? 'disabled' : '', cls = chClassNames();
+  const clsSel = (path, v) => `<select data-champ="${path}" ${ro}><option value="">Alle klasser</option>${cls.map(n => `<option ${n === v ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>`;
+  return `<div class="card"><h2>Mesterskabsregler</h2><div class="grid2">
+    <label class="f">Antal afdelinger i alt<input type="number" data-type="num" min="1" max="12" data-champ="settings.totalRounds" value="${s.totalRounds}" ${ro}></label>
+    <label class="f">Antal resultater der fratrækkes<input type="number" data-type="num" min="0" max="4" data-champ="settings.drop" value="${s.drop}" ${ro}></label>
+    <label class="f">Fratræk-metode<select data-champ="settings.dropMode" ${ro}><option value="per_segment" ${s.dropMode !== 'overall' ? 'selected' : ''}>Pr. segment (dårligste Kval, Heat, Pre og Finale hver for sig)</option><option value="overall" ${s.dropMode === 'overall' ? 'selected' : ''}>Samlet (de n dårligste resultater uanset segment)</option></select></label>
+    <label class="f">Tiebreaker ved pointlighed<select data-champ="settings.tiebreak" ${ro}>${[['last_finale', 'Resultat i seneste finale'], ['finale', 'Flest finalepoint (total)'], ['most_wins', 'Flest rundesejre (finale)'], ['total', 'Højeste samlede total']].map(([v, l]) => `<option value="${v}" ${s.tiebreak === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label></div></div>
+  <div class="card"><h2>Afdelings-sanktioner</h2><div class="small muted" style="margin-bottom:8px"><b>Fjern fra resultater:</b> køreren fjernes fra afdelingens resultater, og de bagved rykker op (kun den afdeling der køres her – tidligere afdelinger er allerede importerede point). <b>Låst fratræk:</b> køreren beholder sine point, men afdelingen kan ikke bruges som fratræk.</div>
+    <table class="t"><thead><tr><th>Kørernr.</th><th>Afdeling</th><th>Klasse</th><th class="c">Fjern fra resultater</th><th class="c">Låst fratræk</th><th></th></tr></thead><tbody>
+    ${CH.sanctions.map((x, i) => `<tr><td><input type="text" data-champ="sanctions.${i}.nr" value="${esc(x.nr || '')}" style="width:80px" ${ro}></td><td><input type="number" data-type="num" min="1" data-champ="sanctions.${i}.round" value="${esc(x.round || '')}" style="width:70px" ${ro}></td><td>${clsSel(`sanctions.${i}.cls`, x.cls)}</td>
+      <td class="c"><input type="checkbox" data-champ="sanctions.${i}.remove" ${x.remove ? 'checked' : ''} ${ro}></td><td class="c"><input type="checkbox" data-champ="sanctions.${i}.locked" ${x.locked ? 'checked' : ''} ${ro}></td><td><button class="btn sm danger" data-act="champDelSan" data-arg="${i}" ${ro}>✕</button></td></tr>`).join('') || '<tr><td colspan="6" class="muted">Ingen sanktioner.</td></tr>'}</tbody></table>
+    <button class="btn" data-act="champAddSan" ${ro}>+ Tilføj sanktion</button></div>
+  <div class="card"><h2>Udelukket fra mesterskabet</h2><div class="small muted" style="margin-bottom:8px">Kørere der er udelukket fra hele mesterskabet. De fjernes fra stillingen og fra den afdeling der køres her (de bagved rykker op).</div>
+    <table class="t"><thead><tr><th>Kørernr.</th><th>Klasse</th><th>Navn (valgfrit)</th><th></th></tr></thead><tbody>
+    ${CH.excluded.map((x, i) => `<tr><td><input type="text" data-champ="excluded.${i}.nr" value="${esc(x.nr || '')}" style="width:80px" ${ro}></td><td>${clsSel(`excluded.${i}.cls`, x.cls)}</td><td><input type="text" data-champ="excluded.${i}.navn" value="${esc(x.navn || '')}" ${ro}></td><td><button class="btn sm danger" data-act="champDelEx" data-arg="${i}" ${ro}>✕</button></td></tr>`).join('') || '<tr><td colspan="4" class="muted">Ingen udelukkede kørere.</td></tr>'}</tbody></table>
+    <button class="btn" data-act="champAddEx" ${ro}>+ Tilføj kører</button></div>`;
+}
+function champScheme() {
+  const ro = !CTX.canEdit ? 'disabled' : '', n = CH.scheme.fin.length;
+  return `<div class="card"><h2>Pointskema (mesterskab)</h2><div class="small muted" style="margin-bottom:8px">Point efter placering i hvert segment. Placeringerne kommer automatisk fra kvalifikation, heats, prefinaler og finaler.</div>
+    <div class="row" style="margin-bottom:10px;gap:8px"><button class="btn sm" data-act="champPreset" data-arg="rmc" ${ro}>RMC DK standard</button><button class="btn sm" data-act="champPreset" data-arg="flat" ${ro}>RMC uden finale-bonus</button><button class="btn sm" data-act="champPreset" data-arg="cik" ${ro}>CIK standard</button></div>
+    <div style="max-height:460px;overflow:auto"><table class="t" style="min-width:420px"><thead style="position:sticky;top:0"><tr><th class="num">Pl.</th>${CH_SEGS.map(s => `<th>${CH_LBL[s]}</th>`).join('')}</tr></thead><tbody>
+    ${Array.from({ length: n }, (_, i) => `<tr><td class="num">${i + 1}</td>${CH_SEGS.map(s => `<td><input type="number" data-type="num" data-champ="scheme.${s}.${i}" value="${CH.scheme[s][i] ?? 0}" style="width:76px" ${ro}></td>`).join('')}</tr>`).join('')}</tbody></table></div></div>`;
+}
+function chSet(el) {
+  const path = el.dataset.champ.split('.'); let o = CH; for (let i = 0; i < path.length - 1; i++) { const k = /^\d+$/.test(path[i]) ? +path[i] : path[i]; o = o[k]; }
+  const last = /^\d+$/.test(path[path.length - 1]) ? +path[path.length - 1] : path[path.length - 1];
+  o[last] = el.type === 'checkbox' ? el.checked : el.dataset.type === 'num' ? (el.value === '' ? 0 : +el.value) : el.value;
+  champSaveSoon(); render();
+}
+document.addEventListener('change', e => { const el = e.target; if (el.dataset && el.dataset.champ) chSet(el);
+  else if (el.dataset && el.dataset.act2 === 'champRound') { S.event.champRound = +el.value; commit(); }
+  else if (el.dataset && el.dataset.act2 === 'champCls') { chUI.cls = el.value; render(); } });
+Object.assign(ACT, {
+  champ: () => { S.ui.view = 'champ'; commit(); champLoad().then(render); },
+  champTab: t => { chUI.tab = t; render(); }, champMode: m => { chUI.mode = m; render(); },
+  champAddSan: () => { CH.sanctions.push({ nr: '', round: chRound(), cls: '', remove: false, locked: false }); champSaveSoon(); render(); },
+  champDelSan: i => { CH.sanctions.splice(+i, 1); champSaveSoon(); render(); },
+  champAddEx: () => { CH.excluded.push({ nr: '', cls: '', navn: '' }); champSaveSoon(); render(); },
+  champDelEx: i => { CH.excluded.splice(+i, 1); champSaveSoon(); render(); },
+  champPreset: p => { if (!confirm('Erstat hele pointskemaet med standardskemaet?')) return;
+    const n = CH.scheme.fin.length; const cikF = [60, 54, 49, 45, 41, 38, 35, 32, 30, 28, 26, 24, 22, 20, 19, 18, 17, 16, 15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4], cikQ = [15, 12, 10, 8, 6, 5, 4, 3, 2, 1];
+    const fill = a => Array.from({ length: n }, (_, i) => a[i] || 0);
+    CH.scheme = p === 'cik' ? { kval: fill(cikQ), heats: fill(cikQ), pre: fill(cikQ), fin: fill(cikF) } : p === 'flat' ? { kval: CH_OTH.slice(), heats: CH_OTH.slice(), pre: CH_OTH.slice(), fin: CH_OTH.slice() } : chDefaults().scheme;
+    champSaveSoon(); render(); },
+  champPrint: () => { const c = chCompute(chUI.cls); if (!c.list.length) return toast('Ingen data at udskrive.', true); openPreview(fileTitle(S.event.name, c.className, 'Mesterskab'), champSheets(c, chUI.mode), true); },
+  champExport: async () => {
+    const sid = chSeriesId(); if (sid == null || !CTX.canEdit) return toast('Du har ikke adgang til at eksportere.', true);
+    const cs = chClassNames().map(n => chCompute(n)).filter(c => c.list.length); if (!cs.length) return toast('Ingen stillinger at eksportere.', true);
+    const part = cs.some(c => Object.values(c.pend).some(Boolean)); if (!confirm(`Skriv mesterskabsstillingen efter ${chRound()}. afdeling til Mesterskab i GridControl?${part ? '\n\nBemærk: afdelingen er ikke færdig – segmenter der ikke er kørt endnu eksporteres tomme.' : ''}\n\nKlasser: ${cs.map(c => c.className).join(', ')}\n\nDe nuværende stillinger for disse klasser erstattes.`)) return;
+    const obj = {}; cs.forEach(c => obj[c.className] = chExportData(c)); const upd = new Date().toLocaleString('da-DK');
+    const r = await sb.rpc('startgrid_publish_champ', { p_series: sid, p_classes: obj, p_updated: upd });
+    if (r.error) { console.error(r.error); return toast('Eksport fejlede: ' + r.error.message + (/function|does not exist/.test(r.error.message) ? ' – kør startgrid.sql i Supabase igen.' : ''), true); }
+    CTX.app.champ[sid] = { ...(CTX.app.champ[sid] || {}), ...obj, _updated: upd }; toast(`✅ ${cs.length} klasser skrevet til Mesterskab i GridControl.`); render();
+  },
+});
+ACT.champPub = () => { const c = chCompute(chUI.cls); if (!c.list.length) return toast('Ingen data at publicere.', true);
+  publishItems([{ rc: c.rc || S.raceClasses[0], type: 'Resultat', title: fileTitle(c.className, 'Mesterskab'), sheets: champSheets(c, chUI.mode) }]); };
+
 ACT.refresh = () => refreshApp(true);
 ACT.kwAdd = i => { const sc = S.scales[+i]; (sc.kwRules = sc.kwRules || []).push({ id: uid(), words: '', type: 'entered', add: 1, canDrop: true }); commit(); };
 ACT.kwDel = a => { const [i, j] = String(a).split(':').map(Number); S.scales[i].kwRules.splice(j, 1); commit(); };
@@ -1721,9 +1928,74 @@ window.__gridtest = { get state() { return S; }, calc, ACT };
     'Lavpoint (0, 2, 3, 4 …) – som Orbits':'Low points (0, 2, 3, 4 …) – like Orbits','Samme som startopstilling':'Same as start grid','(ingen – alle lodtrækkes)':'(none – all drawn)','Automatisk – 1 gruppe ved 8 kørere':'Automatic',
     'Data fra GridControl':'Data from GridControl','Regler for ord i kommentaren':'Rules for words in the comment','Vises som':'Displayed as','Kørselsretning ↑':'Driving direction ↑','Bemærkning':'Remark','Kilde: Orbits':'Source: Orbits',
     'Løbet':'Race','Tilmeldinger':'Registrations','Mesterskabsstilling':'Championship standings','Pl':'Pos.','Heat':'Heat','Finale A':'Final A','Finale B':'Final B','Logo i bunden (fx arrangør)':'Footer logo (e.g. organiser)','Logo højre (fx Rotax)':'Right logo (e.g. Rotax)','Logo venstre':'Left logo',
-    'Slet alle data for dette løb':'Delete all data for this race','Slet løbsklassen':'Delete race class'
+    'Slet alle data for dette løb':'Delete all data for this race','Slet løbsklassen':'Delete race class',
+    '🏆 Mesterskab':'🏆 Championship',
+    'Dette løb er afdeling':'This race is round',
+    'Stilling':'Standings',
+    'Regler':'Rules',
+    'Pointskema':'Point scheme',
+    'Detaljeret':'Detailed',
+    'Kompakt':'Compact',
+    '🖨 Udskriv / PDF':'🖨 Print / PDF',
+    '📤 Publicér':'📤 Publish',
+    '⬆ Eksportér til Mesterskab':'⬆ Export to Championship',
+    'Total':'Total',
+    'Med fratræk':'With drop',
+    'Kval':'Qual',
+    'Pre':'Pre',
+    'Finale':'Final',
+    'Navne':'Names',
+    'navne':'names',
+    'live':'live',
+    'Mesterskabsregler':'Championship rules',
+    'Antal afdelinger i alt':'Total number of rounds',
+    'Antal resultater der fratrækkes':'Number of results dropped',
+    'Fratræk-metode':'Drop method',
+    'Tiebreaker ved pointlighed':'Tiebreaker on equal points',
+    'Alle klasser':'All classes',
+    'Afdelings-sanktioner':'Round sanctions',
+    'Kørernr.':'Driver no.',
+    'Afdeling':'Round',
+    'Fjern fra resultater':'Remove from results',
+    'Låst fratræk':'Locked drop',
+    '+ Tilføj sanktion':'+ Add sanction',
+    'Ingen sanktioner.':'No sanctions.',
+    'Udelukket fra mesterskabet':'Excluded from the championship',
+    'Navn (valgfrit)':'Name (optional)',
+    '+ Tilføj kører':'+ Add driver',
+    'Ingen udelukkede kørere.':'No excluded drivers.',
+    'Pointskema (mesterskab)':'Point scheme (championship)',
+    'RMC DK standard':'RMC DK standard',
+    'RMC uden finale-bonus':'RMC without final bonus',
+    'CIK standard':'CIK standard',
+    'Resultat i seneste finale':'Result in latest final',
+    'Flest finalepoint (total)':'Most final points (total)',
+    'Flest rundesejre (finale)':'Most round wins (final)',
+    'Højeste samlede total':'Highest overall total'
   };
   var PHRASE = [
+    ['Pr. segment (dårligste Kval, Heat, Pre og Finale hver for sig)','Per segment (worst Qual, Heat, Pre and Final each separately)'],
+    ['Samlet (de n dårligste resultater uanset segment)','Overall (the n worst results regardless of segment)'],
+    ['Dette løb er ikke knyttet til en serie – mesterskabet hører til serien.','This race is not linked to a series – the championship belongs to the series.'],
+    ['Point efter placering i hvert segment. Placeringerne kommer automatisk fra kvalifikation, heats, prefinaler og finaler.','Points by position in each segment. Positions come automatically from qualifying, heats, prefinals and finals.'],
+    ['Ingen data for','No data for'],
+    ['endnu – importér tidligere afdelinger under Admin → Mesterskab, og kør afdelingen her.','yet – import earlier rounds under Admin → Championship, and run the round here.'],
+    ['kørere ·','drivers ·'],
+    [' afdelinger',' rounds'],
+    ['er live','is live'],
+    ['mangler:','missing:'],
+    ['fratræk pr. segment','drop(s) per segment'],
+    ['fratræk pr. samlet','drop(s) overall'],
+    ['= fratræk','= drop'],
+    ['= segment ikke kørt endnu','= segment not run yet'],
+    ['= ikke deltaget','= did not take part'],
+    ['Afdelings-sanktioner','Round sanctions'],
+    ['afdeling','round'],
+    ['. Afdeling','. Round'],
+    ['Skriv mesterskabsstillingen efter','Write the championship standings after'],
+    ['Ingen data at udskrive.','No data to print.'],
+    ['Ingen data at publicere.','No data to publish.'],
+    ['Ingen stillinger at eksportere.','No standings to export.'],
     ['Du er ikke tildelt rollen “Beregning” på nogen løb (Startopstilling findes foreløbig kun til karting). Bed en admin om at tildele den under Officials.','You have not been given the “Calculation” role on any race (Start grid is only available for karting for now). Ask an admin to assign it under Officials.'],
     ['Alt i dette modul gemmes automatisk i GridControl (Supabase) og deles med alle, der har adgang til løbet.','Everything in this module is saved automatically in GridControl (Supabase) and shared with everyone who has access to the race.'],
     ['Grundoplysninger, logoer og import af tilmeldinger og mesterskabsstilling.','Basic details, logos and import of registrations and championship standings.'],
