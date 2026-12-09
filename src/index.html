@@ -11761,7 +11761,9 @@ function App(){
 
     dispatch(action);
     if(!sb)return;
-    const isAuthId=(id)=>typeof id==="string"&&!String(id).startsWith("imp-")&&!String(id).startsWith("child-");
+    const isAuthId=(id)=>typeof id==="string"&&!String(id).startsWith("imp-")&&!String(id).startsWith("child-")&&!String(id).startsWith("manual-");
+    // A write that matches zero rows (e.g. blocked by row-level security) returns no error at all — surface it, otherwise the edit looks saved but vanishes on refresh.
+    const warnNoRows=(table,id)=>{console.error("Supabase "+table+": ingen række opdateret for id "+id+" (ingen adgang eller findes ikke)");try{alert("Ændringen blev IKKE gemt i databasen ("+table+"). Du har muligvis ikke adgang, eller kørerens række findes ikke. Prøv igen eller kontakt udvikler.");}catch(e){}};
     if(action.type==="UPDATE_USER"&&isAuthId(action.payload?.id)){
       (async()=>{
         // Used to re-fetch the current row from Supabase here and merge onto that — but that's an
@@ -11776,7 +11778,8 @@ function App(){
         const existing=(nextState.authProfiles||[]).find(u=>u.id===action.payload.id);
         if(existing){
           const row=userToRow(existing);
-          const {error}=await sb.from("profiles").update(row).eq("id",action.payload.id);
+          const {error,data:updRows}=await sb.from("profiles").update(row).eq("id",action.payload.id).select("id");
+          if(!error&&(!updRows||!updRows.length))warnNoRows("profiles",action.payload.id);
           if(error){
             console.error("Supabase profiles update:",error);
             // If this is specifically because a newer column (notif_prefs, report_logo, source,
@@ -11795,9 +11798,11 @@ function App(){
     if(action.type==="UPDATE_USER"&&!isAuthId(action.payload?.id)){
       // Imported/child user – persist to imported_users instead of profiles.
       const existing=(stateRef.current.importedUsers||[]).find(u=>u.id===action.payload.id);
+      if(!existing)console.error("UPDATE_USER: kører "+action.payload.id+" findes ikke i importedUsers – ændringen gemmes ikke i databasen");
       if(existing){
         const impRow=importedUserToRow({...existing,...action.payload});
-        sb.from("imported_users").update(impRow).eq("id",action.payload.id).then(({error})=>{
+        sb.from("imported_users").update(impRow).eq("id",action.payload.id).select("id").then(({error,data:updRows})=>{
+          if(!error&&(!updRows||!updRows.length))warnNoRows("imported_users",action.payload.id);
           if(error){
             console.error("Supabase imported_users update:",error);
             // Same missing-column safety net as the profiles table above.
