@@ -1421,6 +1421,7 @@ function render() {
   $('#main').innerHTML = v === 'scales' ? viewScales() : v === 'champ' ? viewChamp() : v === 'rc' ? viewRC() : viewEvent();
   $('#main').scrollTop = scroll;
   $('#evname').textContent = S.event.name || '';
+  if (typeof chAutoSoon === 'function') chAutoSoon();
 }
 
 document.addEventListener('click', e => {
@@ -1597,13 +1598,14 @@ async function boot() {
 /* ── Mesterskab: live beregning (port af RMC DK-beregneren) ───────────────────────────── */
 const CH_SEGS = ['kval', 'heats', 'pre', 'fin'], CH_LBL = { kval: 'Kval', heats: 'Heats', pre: 'Pre', fin: 'Finale' };
 const CH_FIN = [165, 162, 160, 159, 158, 157, 156, 155, 154, 153, 152, 151, 150, 149, 148, 147, 146, 145, 144, 143, 142, 141, 140, 139, 138, 137, 136, 135, 134, 133, 132, 131, 130, 129, 128, 127, 126, 125, 124, 123, 122, 121, 120, 119, 118, 117, 116, 115, 114, 113, 112, 111, 110, 109, 108, 107, 106, 105, 104, 103, 102, 101, 100, 99, 98, 97, 96, 95, 94, 93, 92, 91], CH_OTH = [100, 98, 97, 96, 95, 94, 93, 92, 91, 90, 89, 88, 87, 86, 85, 84, 83, 82, 81, 80, 79, 78, 77, 76, 75, 74, 73, 72, 71, 70, 69, 68, 67, 66, 65, 64, 63, 62, 61, 60, 59, 58, 57, 56, 55, 54, 53, 52, 51, 50, 49, 48, 47, 46, 45, 44, 43, 42, 41, 40, 39, 38, 37, 36, 35, 34, 33, 32, 31, 30, 29, 28];
-const chDefaults = () => ({ settings: { totalRounds: 6, drop: 1, dropMode: 'per_segment', tiebreak: 'last_finale' },
+const chDefaults = () => ({ settings: { totalRounds: 6, drop: 1, dropMode: 'per_segment', tiebreak: 'last_finale', autoExport: false },
   scheme: { kval: CH_OTH.slice(), heats: CH_OTH.slice(), pre: CH_OTH.slice(), fin: CH_FIN.slice() }, excluded: [], sanctions: [] });
-let CH = chDefaults(), chTimer = null; const chUI = { tab: 'table', cls: '', mode: 'detail' };
+let CH = chDefaults(), chTimer = null, chLoadedSid = null, chLastHash = null, chAutoTimer = null, chAutoAt = ''; const chUI = { tab: 'table', cls: '', mode: 'detail' };
 const chSeriesId = () => { const ev = evById(CTX.evId); return ev && ev.seriesId != null ? ev.seriesId : null; };
 async function champLoad() {
-  const sid = chSeriesId(); CH = chDefaults(); if (sid == null) return;
+  const sid = chSeriesId(); CH = chDefaults(); chLoadedSid = null; if (sid == null) return;
   const r = await sb.from(TBL).select('data').eq('event_id', 'series:' + sid).eq('key', 'champ').maybeSingle();
+  chLoadedSid = sid;
   if (r.data && r.data.data) { const d = r.data.data, b = chDefaults(); CH = { ...b, ...d, settings: { ...b.settings, ...(d.settings || {}) }, scheme: { ...b.scheme, ...(d.scheme || {}) }, excluded: d.excluded || [], sanctions: d.sanctions || [] }; }
 }
 function champSaveSoon() {
@@ -1735,7 +1737,7 @@ function viewChamp() {
     <label class="f" style="margin:0;min-width:240px">Klasse<select data-act2="champCls">${names.map(n => `<option ${n === chUI.cls ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>
     <div class="row" style="gap:4px"><button class="btn sm ${chUI.mode === 'detail' ? 'pri' : ''}" data-act="champMode" data-arg="detail">Detaljeret</button><button class="btn sm ${chUI.mode === 'compact' ? 'pri' : ''}" data-act="champMode" data-arg="compact">Kompakt</button></div>
     <button class="btn" data-act="champPrint">🖨 Udskriv / PDF</button>${pubBtn('champPub', '', '📤 Publicér')}
-    <span style="flex:1"></span><button class="btn" data-act="champExport" title="Skriver stillingerne for alle klasser i dette løb til Mesterskab i hovedappen">⬆ Eksportér til Mesterskab</button></div>`;
+    <span style="flex:1"></span><label class="small" style="display:flex;align-items:center;gap:6px;margin:0" title="Når slået til sendes stillingen til Mesterskab i hovedappen automatisk, hver gang der kommer en ændring i en afdeling der er i gang"><input type="checkbox" data-champ="settings.autoExport" ${CH.settings.autoExport ? 'checked' : ''} ${CTX.canEdit ? '' : 'disabled'}> Opdatér Mesterskab automatisk${CH.settings.autoExport && chAutoAt ? ` <span class="muted">(sendt ${chAutoAt})</span>` : ''}</label><button class="btn" data-act="champExport" title="Skriver stillingerne for alle klasser i dette løb til Mesterskab i hovedappen">⬆ Eksportér til Mesterskab</button></div>`;
   if (!c || !c.list.length) return h + `<div class="empty-state">Ingen data for ${esc(chUI.cls)} endnu – importér tidligere afdelinger under Admin → Mesterskab, og kør afdelingen her.</div>`;
   const pendNames = CH_SEGS.filter(s => c.pend[s]).map(s => CH_LBL[s]);
   h += `<div class="small muted" style="margin-bottom:8px">${c.list.length} kørere · ${c.rounds.length} afdelinger${c.live ? ` · afdeling ${c.cur} er live${pendNames.length ? ' (mangler: ' + pendNames.join(', ') + ')' : ''}` : ` · afdeling ${c.cur} har ingen resultater her endnu`}${+CH.settings.drop > 0 ? ` · ${CH.settings.drop} fratræk pr. ${CH.settings.dropMode === 'overall' ? 'samlet' : 'segment'}` : ''}</div>
@@ -1794,12 +1796,31 @@ Object.assign(ACT, {
     const sid = chSeriesId(); if (sid == null || !CTX.canEdit) return toast('Du har ikke adgang til at eksportere.', true);
     const cs = chClassNames().map(n => chCompute(n)).filter(c => c.list.length); if (!cs.length) return toast('Ingen stillinger at eksportere.', true);
     const part = cs.some(c => Object.values(c.pend).some(Boolean)); if (!confirm(`Skriv mesterskabsstillingen efter ${chRound()}. afdeling til Mesterskab i GridControl?${part ? '\n\nBemærk: afdelingen er ikke færdig – segmenter der ikke er kørt endnu eksporteres tomme.' : ''}\n\nKlasser: ${cs.map(c => c.className).join(', ')}\n\nDe nuværende stillinger for disse klasser erstattes.`)) return;
-    const obj = {}; cs.forEach(c => obj[c.className] = chExportData(c)); const upd = new Date().toLocaleString('da-DK');
-    const r = await sb.rpc('startgrid_publish_champ', { p_series: sid, p_classes: obj, p_updated: upd });
-    if (r.error) { console.error(r.error); return toast('Eksport fejlede: ' + r.error.message + (/function|does not exist/.test(r.error.message) ? ' – kør startgrid.sql i Supabase igen.' : ''), true); }
-    CTX.app.champ[sid] = { ...(CTX.app.champ[sid] || {}), ...obj, _updated: upd }; toast(`✅ ${cs.length} klasser skrevet til Mesterskab i GridControl.`); render();
+    const ok = await chDoExport(cs); if (ok) toast(`✅ ${cs.length} klasser skrevet til Mesterskab i GridControl.`);
   },
 });
+async function chDoExport(cs) {
+  const sid = chSeriesId(), obj = {}; cs.forEach(c => obj[c.className] = chExportData(c)); const upd = new Date().toLocaleString('da-DK');
+  const r = await sb.rpc('startgrid_publish_champ', { p_series: sid, p_classes: obj, p_updated: upd });
+  if (r.error) { console.error(r.error); toast('Eksport fejlede: ' + r.error.message + (/function|does not exist|bigint/.test(r.error.message) ? ' – kør startgrid.sql i Supabase igen.' : ''), true); return false; }
+  CTX.app.champ[sid] = { ...(CTX.app.champ[sid] || {}), ...obj, _updated: upd }; chAutoAt = new Date().toLocaleTimeString('da-DK', { hour: '2-digit', minute: '2-digit', second: '2-digit' }); return true;
+}
+// Automatisk eksport: sender kun klasser hvor afdelingen er i gang (live) og kun når noget faktisk er ændret
+function chAutoSoon() {
+  clearTimeout(chAutoTimer);
+  if (!CTX || !CTX.canEdit || !CTX.evId) return;
+  chAutoTimer = setTimeout(async () => {
+    try {
+      const sid = chSeriesId(); if (sid == null) return;
+      if (chLoadedSid !== sid) { await champLoad(); chLastHash = null; }
+      if (!CH.settings.autoExport) return;
+      const cs = chClassNames().map(n => chCompute(n)).filter(c => c.list.length && c.live); if (!cs.length) return;
+      const obj = {}; cs.forEach(c => obj[c.className] = chExportData(c)); const h = JSON.stringify(obj);
+      if (h === chLastHash) return;
+      const ok = await chDoExport(cs); if (ok) { chLastHash = h; if (S.ui.view === 'champ') render(); }
+    } catch (e) { console.error('Auto-eksport:', e); }
+  }, 4000);
+}
 ACT.champPub = () => { const c = chCompute(chUI.cls); if (!c.list.length) return toast('Ingen data at publicere.', true);
   publishItems([{ rc: c.rc || S.raceClasses[0], type: 'Resultat', title: fileTitle(c.className, 'Mesterskab'), sheets: champSheets(c, chUI.mode) }]); };
 
@@ -1976,6 +1997,7 @@ window.__gridtest = { get state() { return S; }, calc, ACT };
     'Højeste samlede total':'Highest overall total'
   };
   var PHRASE = [
+    ['Opdatér Mesterskab automatisk','Update Championship automatically'],['sendt','sent'],
     ['(fra kalenderen)','(from the calendar)'],
     ['Pr. segment (dårligste Kval, Heat, Pre og Finale hver for sig)','Per segment (worst Qual, Heat, Pre and Final each separately)'],
     ['Samlet (de n dårligste resultater uanset segment)','Overall (the n worst results regardless of segment)'],
