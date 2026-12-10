@@ -740,7 +740,7 @@ const calc = rc => E.compute(S, rc);
 function newRC(sug) {
   const n = S.entries.filter(e => sug.members.includes(e.cls)).length;
   return { id: 'rc-' + hashStr(sug.members.join('|')), name: sug.name, members: sug.members.slice(), standingsKey: sug.standingsKey || '', seed: hashStr(sug.members.join('|') + '#seed') % 1000000000,
-    withdrawn: [], config: E.defaultConfig(n), results: {} };
+    withdrawn: [], config: prevCfgFor(sug.members, sug.name, n), results: {} };
 }
 function syncRaceClasses() {
   const sugg = E.suggestRaceClasses(S.entries, S.standings);
@@ -871,6 +871,7 @@ function viewEvent() {
   <div class="t1">${['right', 'left'].map(d => `<label class="${ev.turn1 === d ? 'on' : ''}"><input type="radio" name="t1" data-bind="event.turn1" value="${d}" ${ev.turn1 === d ? 'checked' : ''} hidden>${turnSvg(d)}<div><b>Sving 1 til ${d === 'right' ? 'højre' : 'venstre'}</b><div class="small muted">Pole i ${d === 'right' ? 'højre' : 'venstre'} spor</div></div></label>`).join('')}</div></div>
   </div>
   <div class="grid2">${logo('logoLeft', 'Logo venstre (fx serie)')}${logo('logoRight', 'Logo højre (fx Rotax)')}${logo('logoFooter', 'Logo i bunden (fx arrangør)')}</div>
+  ${prevLogosBtn()}
   <h2>Data fra GridControl</h2>
   <div class="grid2">
     <div class="card"><h3>Tilmeldinger</h3><div class="small muted" style="margin:4px 0 10px">Hentes automatisk fra løbets tilmeldinger (navn, klasse, startnummer fra nummerregisteret).</div>
@@ -915,6 +916,7 @@ const RULES = { pos: 'Point efter placering i resultatet', fixed: 'Fast antal po
 function viewScales() {
   const used = new Set(S.raceClasses.flatMap(r => [r.config.heatScaleId, r.config.prefinalScaleId]));
   return `<h1>Pointskalaer</h1><div class="sub">Skabeloner, der vælges pr. klasse for heats og prefinaler. Orbits' egen Points-kolonne bruges ikke.</div>
+  ${prevScalesBtn()}
   ${S.scales.map((sc, i) => {
     const st = k => { const r = (sc.status || {})[k] || { type: 'pos' };
       return `<tr><td><b>${k}</b></td><td><select data-bind="scales.${i}.status.${k}.type">${Object.entries(RULES).map(([v, l]) => `<option value="${v}" ${r.type === v ? 'selected' : ''}>${l}</option>`).join('')}</select></td>
@@ -1016,7 +1018,7 @@ function tabSetup(rc, R) {
       <button class="btn sm" data-act="matrix">Indsæt forslag for ${R.G} grupper</button></div>`
     : `<label class="f" style="margin-top:4px">Antal heats<input type="number" data-type="num" min="1" data-bind="${b('heatsNoGroups')}" value="${c.heatsNoGroups}"></label>`}
   </div>
-  ${liveBox(rc)}
+  ${prevBox(rc)}${liveBox(rc)}
   <div class="card"><h3>Point</h3><div class="grid2" style="margin-top:12px">
     <label class="f">Pointskala – heats<select data-bind="${b('heatScaleId')}">${scaleOpts(c.heatScaleId)}</select></label>
     <label class="f">Pointskala – prefinaler<select data-bind="${b('prefinalScaleId')}">${scaleOpts(c.prefinalScaleId)}</select></label>
@@ -1574,7 +1576,9 @@ async function openEvent(id) {
   try { const u = JSON.parse(localStorage.getItem(KEY + ':' + id)); if (u) S.ui = { ...S.ui, ...u }; } catch (e) {}
   await loadEntries();
   await pull(true);
+  CTX.inherited = 0; if (CTX.canEdit) await loadPrev(); else CTX.prev = null;
   if (needsSync()) { syncRaceClasses(); sortRC(); }
+  inheritScalesIfNew();
   if (S.ui.view === 'rc' && !S.raceClasses.some(r => r.id === S.ui.rcId)) { S.ui.view = 'event'; S.ui.rcId = null; }
   render(); if (CTX.canEdit) saveHook(); else setSaved('Skrivebeskyttet');
   if (chan) sb.removeChannel(chan);
@@ -1885,6 +1889,48 @@ Object.assign(ACT, {
     const r = await sb.rpc('startgrid_unpublish_live', { p_event: String(CTX.evId), p_class: rc.name }); if (r.error) return toast('Kunne ikke fjerne: ' + r.error.message, true);
     delete liveState[rc.id]; toast('Fjernet fra Livetiming.'); render(); },
 });
+/* ── Hent opsætning fra forrige afdeling i serien ─────────────────────────────────────── */
+const prevSibs = () => { const ev = evById(CTX.evId); if (!ev || ev.seriesId == null) return []; const sibs = (CTX.app.data.events || []).filter(e => e.seriesId === ev.seriesId)
+  .sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')) || (+a.id - +b.id)); const i = sibs.findIndex(e => String(e.id) === String(CTX.evId)); return i <= 0 ? [] : sibs.slice(0, i).reverse(); };
+async function loadPrev() {
+  CTX.prev = null;
+  for (const cand of prevSibs().slice(0, 4)) {
+    try {
+      const { data, error } = await sb.from(TBL).select('key,data').eq('event_id', String(cand.id)); if (error || !data || !data.length) continue;
+      const evd = (data.find(r => r.key === 'event') || {}).data || {}, logos = ['logoLeft', 'logoRight', 'logoFooter'].reduce((o, k) => { if (evd[k]) o[k] = evd[k]; return o; }, {});
+      const scales = (data.find(r => r.key === 'scales') || {}).data, rcs = data.filter(r => r.key.startsWith('rc:')).map(r => r.data).filter(Boolean).map(r => ({ name: r.name, members: r.members || [], config: r.config || {} }));
+      if ((scales && scales.length) || rcs.length || Object.keys(logos).length) { CTX.prev = { logos, name: cand.name || ('Løb ' + cand.id), scales: scales && scales.length ? scales : null, rcs }; return; }
+    } catch (e) { console.warn('loadPrev', e); }
+  }
+}
+const prevCfg = (members, name) => { const p = CTX.prev; if (!p) return null; const key = (members || []).join('|');
+  const m = p.rcs.find(r => r.members.join('|') === key) || p.rcs.find(r => r.name === name); return m ? JSON.parse(JSON.stringify(m.config)) : null; };
+function prevCfgFor(members, name, n) { const c = prevCfg(members, name); if (!c) return E.defaultConfig(n); CTX.inherited = (CTX.inherited || 0) + 1; return { ...E.defaultConfig(n), ...c, qualGroups: 0 }; }
+function inheritScalesIfNew() {
+  if (!CTX.canEdit || !CTX.prev) return;
+  if (!('scales' in saved) && CTX.prev.scales) { S.scales = JSON.parse(JSON.stringify(CTX.prev.scales)); CTX.inherited = (CTX.inherited || 0) + 1; }
+  if (!('event' in saved) && Object.keys(CTX.prev.logos || {}).length) { Object.entries(CTX.prev.logos).forEach(([k, v]) => { if (!S.event[k]) S.event[k] = v; }); CTX.inherited = (CTX.inherited || 0) + 1; }
+  if (CTX.inherited) toast('Opsætning (logoer, pointskalaer, klasser) hentet fra ' + CTX.prev.name + '. Tjek den lige igennem.');
+}
+const prevInSeries = () => { if (!CTX.app || !CTX.canEdit || CTX.evId == null) return false; const ev = evById(CTX.evId); return !!ev && ev.seriesId != null; };
+const prevBox = rc => { if (!prevInSeries()) return '';
+  return `<div class="card"><h3>Opsætning fra forrige afdeling</h3><div class="small muted" style="margin:6px 0 10px">Henter indstillingerne for denne klasse (grupper, pointskalaer, pointlighed osv.) fra forrige afdeling i serien. Resultater og tilmeldinger berøres ikke.</div>
+    <button class="btn" data-act="prevCfg">⤓ Hent opsætning fra forrige afdeling</button></div>`; };
+const prevLogosBtn = () => { if (!prevInSeries()) return '';
+  return `<div class="row" style="margin:10px 0"><button class="btn" data-act="prevLogos">⤓ Hent logoer fra forrige afdeling</button></div>`; };
+const prevScalesBtn = () => { if (!prevInSeries()) return '';
+  return `<div class="row" style="margin:10px 0"><button class="btn" data-act="prevScales">⤓ Hent pointskalaer fra forrige afdeling</button></div>`; };
+Object.assign(ACT, {
+  prevLogos: async () => { if (!CTX.prev) await loadPrev(); const lg = CTX.prev && CTX.prev.logos || {}; if (!Object.keys(lg).length) return toast('Fandt ingen logoer i en tidligere afdeling i serien (eller du har ikke adgang til at læse dem).', true);
+    if (!confirm('Erstat logoerne her med dem fra ' + CTX.prev.name + '?')) return; Object.assign(S.event, lg); commit(); toast('Logoer hentet fra ' + CTX.prev.name + '.'); },
+  prevScales: async () => { if (!CTX.prev) await loadPrev(); if (!CTX.prev || !CTX.prev.scales) return toast('Fandt ingen pointskalaer i en tidligere afdeling i serien (eller du har ikke adgang til at læse dem).', true);
+    if (!confirm('Erstat pointskalaerne her med dem fra ' + CTX.prev.name + '?')) return; S.scales = JSON.parse(JSON.stringify(CTX.prev.scales)); commit(); toast('Pointskalaer hentet fra ' + CTX.prev.name + '.'); },
+  prevCfg: async () => { const rc = curRC(); if (!CTX.prev) await loadPrev(); const c = CTX.prev && prevCfg(rc.members, rc.name);
+    if (!c) return toast('Fandt ingen opsætning for ' + rc.name + ' i en tidligere afdeling i serien (eller du har ikke adgang til at læse den).', true);
+    if (!confirm('Erstat opsætningen for ' + rc.name + ' med den fra ' + CTX.prev.name + '?')) return;
+    const qg = rc.config.qualGroups; rc.config = { ...E.defaultConfig(0), ...c, qualGroups: qg }; if (CTX.prev.scales && confirm('Hent også pointskalaerne fra samme afdeling?\n\nOK = ja, Annullér = behold nuværende.')) S.scales = JSON.parse(JSON.stringify(CTX.prev.scales));
+    commit(); toast('Opsætning hentet fra ' + CTX.prev.name + '.'); },
+});
 
 ACT.refresh = () => refreshApp(true);
 ACT.kwAdd = i => { const sc = S.scales[+i]; (sc.kwRules = sc.kwRules || []).push({ id: uid(), words: '', type: 'entered', add: 1, canDrop: true }); commit(); };
@@ -2059,6 +2105,11 @@ window.__gridtest = { get state() { return S; }, calc, ACT };
     'Højeste samlede total':'Highest overall total'
   };
   var PHRASE = [
+    ['⤓ Hent logoer fra forrige afdeling','⤓ Load logos from the previous round'],
+    ['Opsætning fra forrige afdeling','Setup from the previous round'],
+    ['⤓ Hent opsætning fra forrige afdeling','⤓ Load setup from the previous round'],
+    ['⤓ Hent pointskalaer fra forrige afdeling','⤓ Load point scales from the previous round'],
+    ['Henter indstillingerne for denne klasse (grupper, pointskalaer, pointlighed osv.) fra forrige afdeling i serien. Resultater og tilmeldinger berøres ikke.','Loads the settings for this class (groups, point scales, tiebreak etc.) from the previous round in the series. Results and registrations are not touched.'],
     ['Live point til kørerne','Live points for the drivers'],
     ['Viser kvalifikation, heats og prefinaler som en pointsammenlægning under Livetiming i GridControl – synlig for alle.','Shows qualifying, heats and prefinals as a points standing under Live timing in GridControl – visible to everyone.'],
     ['Send automatisk, når noget er importeret eller ændret','Send automatically when something is imported or changed'],
