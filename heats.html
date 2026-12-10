@@ -1023,7 +1023,6 @@ function tabSetup(rc, R) {
     <label class="f">Pointskala – heats<select data-bind="${b('heatScaleId')}">${scaleOpts(c.heatScaleId)}</select></label>
     <label class="f">Pointskala – prefinaler<select data-bind="${b('prefinalScaleId')}">${scaleOpts(c.prefinalScaleId)}</select></label>
     <label class="f">Antal heats der fratrækkes<input type="number" data-type="num" min="0" data-bind="${b('heatDrops')}" value="${c.heatDrops}"></label>
-    ${rc.members.length > 1 ? `<label class="small" style="display:flex;gap:8px;align-items:center;grid-column:1/-1"><input type="checkbox" data-bind="${b('splitPrint')}" ${c.splitPrint ? 'checked' : ''}> Del resultat-udskrifter op efter klasse (egne placeringer pr. klasse)</label>` : ''}
     <label class="f">Ved pointlighed<select data-bind="${b('tiebreak')}">
       <option value="qualTime" ${c.tiebreak !== 'lastHeat' ? 'selected' : ''}>Kvalifikationsplacering</option>
       <option value="lastHeat" ${c.tiebreak === 'lastHeat' ? 'selected' : ''} ${R.grouped ? 'disabled' : ''}>Placering i sidst kørte heat${R.grouped ? ' (kun uden grupper)' : ''}</option></select></label>
@@ -1067,7 +1066,7 @@ function sessionCard(rc, R, s, opts = {}) {
     ${ready && opts.print !== false ? `<div class="row">${printButtons('printGrid', s.key)}${pubBtn('pubGrid', s.key)}</div>` : ''}
     <div class="row">
       ${opts.importable !== false ? `<button class="btn sm ${res ? '' : 'pri'}" data-act="importRes" data-arg="${esc(s.key)}" ${ready ? '' : 'disabled'}>${res ? 'Importér igen …' : '⬆ Importér Orbits-resultat …'}</button>` : ''}
-      ${res ? `<button class="btn sm" data-act="printResult" data-arg="${esc(s.key)}">🖨 Resultat (PDF)</button>${pubBtn('pubResult', s.key)}<button class="btn sm ghost" data-act="toggle" data-arg="${esc(s.key)}">${open ? 'Skjul resultat' : 'Vis resultat'}</button><button class="btn sm ghost" data-act="delRes" data-arg="${esc(s.key)}" title="Slet importeret resultat">✕</button>` : ''}</div>
+      ${res ? `<button class="btn sm" data-act="printResult" data-arg="${esc(s.key)}">🖨 Resultat (PDF)</button>${pubBtn('pubResult', s.key)}${rc.members.length > 1 ? `<button class="btn sm" data-act="printResultSplit" data-arg="${esc(s.key)}">🖨 Opdelt pr. klasse</button>${pubBtn('pubResultSplit', s.key, '📤 Publicér opdelt')}` : ''}<button class="btn sm ghost" data-act="toggle" data-arg="${esc(s.key)}">${open ? 'Skjul resultat' : 'Vis resultat'}</button><button class="btn sm ghost" data-act="delRes" data-arg="${esc(s.key)}" title="Slet importeret resultat">✕</button>` : ''}</div>
     ${res && open ? resultTable(rc, R, s) : ''}</div>`;
 }
 
@@ -1079,7 +1078,7 @@ function tabQual(rc, R) {
       <table class="t small"><tbody>${list}</tbody></table>
       <div class="row"><button class="btn sm" data-act="printQualList" data-arg="${esc(s.key)}">🖨 Gruppeliste (PDF)</button>
         <button class="btn sm ${res ? '' : 'pri'}" data-act="importRes" data-arg="${esc(s.key)}">${res ? 'Importér igen …' : '⬆ Importér Orbits-resultat …'}</button>
-        ${res ? `<button class="btn sm" data-act="printResult" data-arg="${esc(s.key)}">🖨 Resultat (PDF)</button>${pubBtn('pubResult', s.key)}<button class="btn sm ghost" data-act="delRes" data-arg="${esc(s.key)}">✕</button>` : ''}</div>
+        ${res ? `<button class="btn sm" data-act="printResult" data-arg="${esc(s.key)}">🖨 Resultat (PDF)</button>${pubBtn('pubResult', s.key)}${rc.members.length > 1 ? `<button class="btn sm" data-act="printResultSplit" data-arg="${esc(s.key)}">🖨 Opdelt pr. klasse</button>${pubBtn('pubResultSplit', s.key, '📤 Publicér opdelt')}` : ''}<button class="btn sm ghost" data-act="delRes" data-arg="${esc(s.key)}">✕</button>` : ''}</div>
       ${res ? `<div class="small muted">${esc(res.file)}</div>` : ''}</div>`;
   }).join('');
   let merged = '';
@@ -1149,7 +1148,7 @@ function tabFinal(rc, R) {
   if (imported.length) {
     const rows = finalCombinedRows(rc, R);
     combined = `<h2>Samlet finaleresultat ${imported.length < R.finalSessions.length ? '<span class="pill w">ikke alle finaler importeret</span>' : ''}</h2>
-      <div class="row" style="margin-bottom:10px"><button class="btn" data-act="printFinalAll">🖨 Samlet finaleresultat (PDF)</button>${pubBtn('pubFinalAll', '', '📤 Publicér samlet finaleresultat')}
+      <div class="row" style="margin-bottom:10px"><button class="btn" data-act="printFinalAll">🖨 Samlet finaleresultat (PDF)</button>${pubBtn('pubFinalAll', '', '📤 Publicér samlet finaleresultat')}${rc.members.length > 1 ? `<button class="btn" data-act="printFinalAllSplit">🖨 Opdelt pr. klasse (PDF)</button>${pubBtn('pubFinalAllSplit', '', '📤 Publicér opdelt pr. klasse')}` : ''}
       <span class="small muted">${R.finalSessions.length > 1 ? 'Finale A først, derefter Finale B' + (R.finalSessions.length > 2 ? ' osv.' : '') + '.' : ''}</span></div>
       <table class="t"><thead><tr><th class="num">Samlet</th>${R.finalSessions.length > 1 ? '<th>Finale</th>' : ''}<th class="num">Pl.</th><th class="num">Nr.</th><th>Navn</th><th class="num">Bedste</th><th>Bemærkning</th></tr></thead><tbody>
       ${rows.map(x => `<tr><td class="num"><b>${x.overall}</b></td>${R.finalSessions.length > 1 ? `<td>${esc(x.s.label.replace('Finale ', ''))}</td>` : ''}<td class="num">${x.r.status === 'OK' ? x.r.pos : `<span class="pill ${x.r.status === 'DQ' ? 'e' : 'w'}">${x.r.status}</span>`}</td>
@@ -1261,11 +1260,11 @@ function pointsSheet(rc, R, stage) {
   return { sheets, land };
 }
 function resultsSheets(rc, R, title, sections, opts = {}) {
-  if (rc.config.splitPrint && rc.members.length > 1 && !opts.overall) {
+  if (opts.split && rc.members.length > 1) {
     const many = sections.length > 1;
     sections = sections.flatMap(sec => rc.members.map(cn => { let n = 0; const rows = sec.rows.filter(x => x.d && x.d.cls === cn).map(x => x.r.status === 'OK' ? { ...x, r: { ...x.r, pos: ++n } } : x);
       return { s: sec.s, cls: cn, title: (many ? sec.s.label + ' – ' : '') + cn, rows }; }).filter(x => x.rows.length));
-    opts = { ...opts, split: true };
+    opts = { ...opts, split: true, overall: false };
   }
   const all = sections.flatMap(sec => sec.rows);
   const has = f => all.some(x => x.r[f] != null && x.r[f] !== '');
@@ -1396,6 +1395,11 @@ const ACT = {
   printFinalAll: () => { const rc = curRC(), R = calc(rc); const rows = finalCombinedRows(rc, R);
     const sections = R.finalSessions.filter(s => rc.results[s.key]).map(s => ({ s, rows: rows.filter(x => x.s === s) }));
     openPreview(fileTitle(S.event.name, rc.name, 'Resultat', R.finalSessions.length > 1 ? 'Finaler samlet' : 'Finale'), resultsSheets(rc, R, R.finalSessions.length > 1 ? 'Samlet finaleresultat' : 'Resultat – Finale', sections, { overall: R.finalSessions.length > 1 })); },
+  printResultSplit: key => { const rc = curRC(), R = calc(rc); const s = [...R.qualSessions, ...R.heatSessions, ...R.preSessions, ...R.finalSessions].find(x => x.key === key);
+    openPreview(fileTitle(S.event.name, rc.name, 'Resultat opdelt', s.label), resultsSheets(rc, R, `Resultat – ${s.label}`, [{ s, rows: resultRows(rc, R, s) }], { split: true })); },
+  printFinalAllSplit: () => { const rc = curRC(), R = calc(rc); const rows = finalCombinedRows(rc, R);
+    const sections = R.finalSessions.filter(s => rc.results[s.key]).map(s => ({ s, rows: rows.filter(x => x.s === s) }));
+    openPreview(fileTitle(S.event.name, rc.name, 'Resultat opdelt', R.finalSessions.length > 1 ? 'Finaler samlet' : 'Finale'), resultsSheets(rc, R, R.finalSessions.length > 1 ? 'Finaleresultat pr. klasse' : 'Resultat – Finale', sections, { split: true })); },
   printQualList: key => { const rc = curRC(), R = calc(rc); const s = R.qualSessions.find(x => x.key === key); openPreview(fileTitle(S.event.name, rc.name, s.label), [qualListSheet(rc, R, s)]); },
   printQualTotal: () => { const rc = curRC(), R = calc(rc); const p = qualTotalSheet(rc, R); openPreview(fileTitle(S.event.name, rc.name, 'Samlet kvalifikation'), p.sheets, p.land); },
   printPoints: stage => { const rc = curRC(), R = calc(rc); const p = pointsSheet(rc, R, stage); openPreview(fileTitle(S.event.name, rc.name, 'Resultat Pointtabel', stage === 'heat' ? 'efter heats' : 'efter prefinaler'), p.sheets, p.land); },
@@ -2018,6 +2022,10 @@ ACT.pubAll = arg => { const [kind] = splitMode(arg); const rc = curRC(), R = cal
   publishItems(ss.map(s => ({ rc, type: 'Startgrid', title: fileTitle(rc.name, 'Startgrid', s.label), sheets: gridPages([s], rc, R, kind, 'up') }))); };
 ACT.pubResult = key => { const rc = curRC(), R = calc(rc), s = sessByKey(R, key);
   publishItems([{ rc, type: 'Resultat', title: fileTitle(rc.name, 'Resultat', s.label), sheets: resultsSheets(rc, R, `Resultat – ${s.label}`, [{ s, rows: resultRows(rc, R, s) }]) }]); };
+ACT.pubResultSplit = key => { const rc = curRC(), R = calc(rc), s = sessByKey(R, key);
+  publishItems([{ rc, type: 'Resultat', title: fileTitle(rc.name, 'Resultat opdelt', s.label), sheets: resultsSheets(rc, R, `Resultat – ${s.label}`, [{ s, rows: resultRows(rc, R, s) }], { split: true }) }]); };
+ACT.pubFinalAllSplit = () => { const rc = curRC(), R = calc(rc); const rows = finalCombinedRows(rc, R); const sections = R.finalSessions.filter(s => rc.results[s.key]).map(s => ({ s, rows: rows.filter(x => x.s === s) }));
+  publishItems([{ rc, type: 'Resultat', title: fileTitle(rc.name, 'Resultat opdelt', R.finalSessions.length > 1 ? 'Finaler samlet' : 'Finale'), sheets: resultsSheets(rc, R, R.finalSessions.length > 1 ? 'Finaleresultat pr. klasse' : 'Resultat – Finale', sections, { split: true }) }]); };
 ACT.pubFinalAll = () => { const rc = curRC(), R = calc(rc); const rows = finalCombinedRows(rc, R); const sections = R.finalSessions.filter(s => rc.results[s.key]).map(s => ({ s, rows: rows.filter(x => x.s === s) }));
   publishItems([{ rc, type: 'Resultat', title: fileTitle(rc.name, 'Resultat', R.finalSessions.length > 1 ? 'Finaler samlet' : 'Finale'), sheets: resultsSheets(rc, R, R.finalSessions.length > 1 ? 'Samlet finaleresultat' : 'Resultat – Finale', sections, { overall: R.finalSessions.length > 1 }) }]); };
 ACT.pubQualTotal = () => { const rc = curRC(), R = calc(rc); const p = qualTotalSheet(rc, R);
@@ -2105,6 +2113,10 @@ window.__gridtest = { get state() { return S; }, calc, ACT };
     'Højeste samlede total':'Highest overall total'
   };
   var PHRASE = [
+    ['🖨 Opdelt pr. klasse (PDF)','🖨 Split by class (PDF)'],
+    ['🖨 Opdelt pr. klasse','🖨 Split by class'],
+    ['📤 Publicér opdelt pr. klasse','📤 Publish split by class'],
+    ['📤 Publicér opdelt','📤 Publish split'],
     ['⤓ Hent logoer fra forrige afdeling','⤓ Load logos from the previous round'],
     ['Opsætning fra forrige afdeling','Setup from the previous round'],
     ['⤓ Hent opsætning fra forrige afdeling','⤓ Load setup from the previous round'],
