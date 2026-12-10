@@ -1020,6 +1020,7 @@ function tabSetup(rc, R) {
     <label class="f">Pointskala – heats<select data-bind="${b('heatScaleId')}">${scaleOpts(c.heatScaleId)}</select></label>
     <label class="f">Pointskala – prefinaler<select data-bind="${b('prefinalScaleId')}">${scaleOpts(c.prefinalScaleId)}</select></label>
     <label class="f">Antal heats der fratrækkes<input type="number" data-type="num" min="0" data-bind="${b('heatDrops')}" value="${c.heatDrops}"></label>
+    ${rc.members.length > 1 ? `<label class="small" style="display:flex;gap:8px;align-items:center;grid-column:1/-1"><input type="checkbox" data-bind="${b('splitPrint')}" ${c.splitPrint ? 'checked' : ''}> Del resultat-udskrifter op efter klasse (egne placeringer pr. klasse)</label>` : ''}
     <label class="f">Ved pointlighed<select data-bind="${b('tiebreak')}">
       <option value="qualTime" ${c.tiebreak !== 'lastHeat' ? 'selected' : ''}>Kvalifikationsplacering</option>
       <option value="lastHeat" ${c.tiebreak === 'lastHeat' ? 'selected' : ''} ${R.grouped ? 'disabled' : ''}>Placering i sidst kørte heat${R.grouped ? ' (kun uden grupper)' : ''}</option></select></label>
@@ -1257,10 +1258,16 @@ function pointsSheet(rc, R, stage) {
   return { sheets, land };
 }
 function resultsSheets(rc, R, title, sections, opts = {}) {
+  if (rc.config.splitPrint && rc.members.length > 1 && !opts.overall) {
+    const many = sections.length > 1;
+    sections = sections.flatMap(sec => rc.members.map(cn => { let n = 0; const rows = sec.rows.filter(x => x.d && x.d.cls === cn).map(x => x.r.status === 'OK' ? { ...x, r: { ...x.r, pos: ++n } } : x);
+      return { s: sec.s, cls: cn, title: (many ? sec.s.label + ' – ' : '') + cn, rows }; }).filter(x => x.rows.length));
+    opts = { ...opts, split: true };
+  }
   const all = sections.flatMap(sec => sec.rows);
   const has = f => all.some(x => x.r[f] != null && x.r[f] !== '');
   const isQual = sections.some(sec => sec.s.kind === 'qual');
-  const pts = all.some(x => x.sc), multi = rc.members.length > 1, overall = !!opts.overall;
+  const pts = all.some(x => x.sc), multi = rc.members.length > 1 && !opts.split, overall = !!opts.overall;
   const cols = [];
   if (overall) cols.push(['Samlet', x => `<b>${x.overall}</b>`, 'c']);
   cols.push(['Pl.', x => posLabel(x), 'c'], ['Nr.', x => `<b>${esc(x.r.no)}</b>`, 'c'], ['Navn', x => esc(x.d.name), 'l nm']);
@@ -1274,10 +1281,10 @@ function resultsSheets(rc, R, title, sections, opts = {}) {
   cols.push(['Bemærkning', x => x.missing ? '' : esc(x.r.comment || ''), 'l cm']);
   // Sideskift ud fra den FAKTISKE højde af hver række (lange straffekommentarer fylder flere linjer),
   // målt i en usynlig kopi af siden – så der aldrig løber rækker ned over bunden.
-  const rowHtml = it => it.sec ? `<tr class="sec"><td colspan="${cols.length}">${esc(it.sec.s.label)}${it.cont ? ' (fortsat)' : ''}</td></tr>`
+  const rowHtml = it => it.sec ? `<tr class="sec"><td colspan="${cols.length}">${esc(it.sec.title || it.sec.s.label)}${it.cont ? ' (fortsat)' : ''}</td></tr>`
     : `<tr class="${it.r.status !== 'OK' ? 'st' : ''}">${cols.map(c => `<td class="${c[2]}">${c[1](it)}</td>`).join('')}</tr>`;
   const headHtml = `<thead><tr>${cols.map(c => `<th class="${c[2].split(' ')[0]}">${c[0]}</th>`).join('')}</tr></thead>`;
-  const showSec = sections.length > 1;
+  const showSec = sections.length > 1 || !!opts.split;
   const flat = sections.flatMap(sec => [...(showSec ? [{ sec }] : []), ...sec.rows]);
   const m = measureRows(rc, title, headHtml, flat.map(rowHtml).join(''));
   const avail = m.body - m.legend - 2; // lidt luft
@@ -1997,6 +2004,7 @@ window.__gridtest = { get state() { return S; }, calc, ACT };
     'Højeste samlede total':'Highest overall total'
   };
   var PHRASE = [
+    ['Del resultat-udskrifter op efter klasse (egne placeringer pr. klasse)','Split result printouts by class (separate positions per class)'],
     ['Opdatér Mesterskab automatisk','Update Championship automatically'],['sendt','sent'],
     ['(fra kalenderen)','(from the calendar)'],
     ['Pr. segment (dårligste Kval, Heat, Pre og Finale hver for sig)','Per segment (worst Qual, Heat, Pre and Final each separately)'],
