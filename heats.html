@@ -1016,6 +1016,7 @@ function tabSetup(rc, R) {
       <button class="btn sm" data-act="matrix">Indsæt forslag for ${R.G} grupper</button></div>`
     : `<label class="f" style="margin-top:4px">Antal heats<input type="number" data-type="num" min="1" data-bind="${b('heatsNoGroups')}" value="${c.heatsNoGroups}"></label>`}
   </div>
+  ${liveBox(rc)}
   <div class="card"><h3>Point</h3><div class="grid2" style="margin-top:12px">
     <label class="f">Pointskala – heats<select data-bind="${b('heatScaleId')}">${scaleOpts(c.heatScaleId)}</select></label>
     <label class="f">Pointskala – prefinaler<select data-bind="${b('prefinalScaleId')}">${scaleOpts(c.prefinalScaleId)}</select></label>
@@ -1429,6 +1430,7 @@ function render() {
   $('#main').scrollTop = scroll;
   $('#evname').textContent = S.event.name || '';
   if (typeof chAutoSoon === 'function') chAutoSoon();
+  if (typeof liveAutoSoon === 'function') liveAutoSoon();
 }
 
 document.addEventListener('click', e => {
@@ -1830,6 +1832,59 @@ function chAutoSoon() {
 }
 ACT.champPub = () => { const c = chCompute(chUI.cls); if (!c.list.length) return toast('Ingen data at publicere.', true);
   publishItems([{ rc: c.rc || S.raceClasses[0], type: 'Resultat', title: fileTitle(c.className, 'Mesterskab'), sheets: champSheets(c, chUI.mode) }]); };
+/* ── Live point til kørerne (heat/prefinale-sammenlægning → hovedappen, læsbar af alle) ───── */
+const liveState = {}; // rc.id -> {hash, at, err}
+function liveData(rc, R) {
+  const hasPre = R.preSessions.some(s => s.score), hasHeat = R.heatSessions.some(s => s.score);
+  const tbTxt = !R.grouped && rc.config.tiebreak === 'lastHeat' ? 'placering i sidst kørte løb' : 'kvalifikationsplacering';
+  const out = { v: 1, class: rc.name, members: rc.members, tiebreak: tbTxt, lowBetter: !!R.lowBetter, stage: hasPre ? 'pre' : hasHeat ? 'heat' : 'qual', sessions: [], rows: [] };
+  if (!hasHeat && !hasPre) {
+    out.rows = (R.qualOrder || []).map((d, i) => ({ rank: d.qualPos ?? i + 1, no: d.no, name: d.name, cls: d.cls, qualPos: d.qualPos ?? i + 1, qualTime: d.qualMs != null ? E.fmtTime(d.qualMs) : '', cells: [], total: null, tie: false }));
+    return out;
+  }
+  const stage = hasPre ? 'pre' : 'heat', sess = stage === 'heat' ? R.heatSessions : [...R.heatSessions, ...R.preSessions];
+  const rank = stage === 'heat' ? R.heatRanking : R.finalRanking;
+  const tot = d => stage === 'heat' ? d.heatTotal : d.finalTotal, tie = d => stage === 'heat' ? d.heatTie : d.finalTie, rk = d => stage === 'heat' ? d.heatRank : d.finalRank;
+  out.sessions = sess.map(s => ({ short: s.short, label: s.label, done: !!s.score }));
+  out.rows = rank.map(d => ({ rank: rk(d), no: d.no, name: d.name, cls: d.cls, qualPos: d.qualPos ?? null, qualTime: d.qualMs != null ? E.fmtTime(d.qualMs) : '',
+    cells: sess.map(s => { const r = s.score && s.score[d.no]; if (!r) return s.score || !s.drivers.includes(d.no) ? { n: 1 } : { w: 1 };
+      return { p: r.points, st: r.status !== 'OK' ? r.status : '', d: d.dropped.includes(r) ? 1 : 0 }; }),
+    total: tot(d), tie: !!tie(d) }));
+  return out;
+}
+async function livePublish(rc, quiet) {
+  if (!CTX.canEdit) return false;
+  const R = calc(rc), data = liveData(rc, R); data.updated = new Date().toISOString();
+  const r = await sb.rpc('startgrid_publish_live', { p_event: String(CTX.evId), p_class: rc.name, p_data: data });
+  const st = liveState[rc.id] = liveState[rc.id] || {};
+  if (r.error) { console.error(r.error); st.err = r.error.message; if (!quiet) toast('Kunne ikke publicere live point: ' + r.error.message + (/function|does not exist|relation/.test(r.error.message) ? ' – kør startgrid.sql i Supabase igen.' : ''), true); return false; }
+  st.err = null; st.at = new Date().toLocaleTimeString('da-DK', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  const d2 = { ...data }; delete d2.updated; st.hash = JSON.stringify(d2); return true;
+}
+let liveTimer = null;
+function liveAutoSoon() {
+  clearTimeout(liveTimer);
+  if (!CTX || !CTX.canEdit || !CTX.evId || !S.raceClasses) return;
+  if (!S.raceClasses.some(rc => rc.config.liveAuto)) return;
+  liveTimer = setTimeout(async () => {
+    for (const rc of S.raceClasses) { if (!rc.config.liveAuto) continue;
+      try { const d = liveData(rc, calc(rc)); const h = JSON.stringify(d); const st = liveState[rc.id] || {};
+        if (h === st.hash || (!d.rows.length)) continue;
+        if (await livePublish(rc, true) && S.ui.view === 'rc') render();
+      } catch (e) { console.error('Auto live point:', e); } }
+  }, 3000);
+}
+const liveBox = (rc) => { const st = liveState[rc.id] || {}, ro = CTX.canEdit ? '' : 'disabled';
+  return `<div class="card"><h3>Live point til kørerne</h3><div class="small muted" style="margin:6px 0 10px">Viser kvalifikation, heats og prefinaler som en pointsammenlægning under Livetiming i GridControl – synlig for alle.</div>
+    <div class="row" style="gap:12px;align-items:center;flex-wrap:wrap"><label class="small" style="display:flex;gap:6px;align-items:center;margin:0"><input type="checkbox" data-bind="${'rc.config.liveAuto'}" ${rc.config.liveAuto ? 'checked' : ''} ${ro}> Send automatisk, når noget er importeret eller ændret</label>
+    <button class="btn" data-act="livePub" ${ro}>📡 Publicér live point nu</button><button class="btn ghost" data-act="liveDel" ${ro}>Fjern fra Livetiming</button>
+    ${st.at ? `<span class="small muted">Sidst sendt ${st.at}</span>` : ''}${st.err ? `<span class="small" style="color:var(--bad,#c00)">⚠ ${esc(st.err)}</span>` : ''}</div></div>`; };
+Object.assign(ACT, {
+  livePub: async () => { const rc = curRC(); if (await livePublish(rc)) { toast('✅ Live point er publiceret til Livetiming.'); render(); } },
+  liveDel: async () => { const rc = curRC(); if (!confirm('Fjern ' + rc.name + ' fra Livetiming?')) return; rc.config.liveAuto = false; commit();
+    const r = await sb.rpc('startgrid_unpublish_live', { p_event: String(CTX.evId), p_class: rc.name }); if (r.error) return toast('Kunne ikke fjerne: ' + r.error.message, true);
+    delete liveState[rc.id]; toast('Fjernet fra Livetiming.'); render(); },
+});
 
 ACT.refresh = () => refreshApp(true);
 ACT.kwAdd = i => { const sc = S.scales[+i]; (sc.kwRules = sc.kwRules || []).push({ id: uid(), words: '', type: 'entered', add: 1, canDrop: true }); commit(); };
@@ -2004,6 +2059,12 @@ window.__gridtest = { get state() { return S; }, calc, ACT };
     'Højeste samlede total':'Highest overall total'
   };
   var PHRASE = [
+    ['Live point til kørerne','Live points for the drivers'],
+    ['Viser kvalifikation, heats og prefinaler som en pointsammenlægning under Livetiming i GridControl – synlig for alle.','Shows qualifying, heats and prefinals as a points standing under Live timing in GridControl – visible to everyone.'],
+    ['Send automatisk, når noget er importeret eller ændret','Send automatically when something is imported or changed'],
+    ['📡 Publicér live point nu','📡 Publish live points now'],
+    ['Fjern fra Livetiming','Remove from Live timing'],
+    ['Sidst sendt','Last sent'],
     ['Del resultat-udskrifter op efter klasse (egne placeringer pr. klasse)','Split result printouts by class (separate positions per class)'],
     ['Opdatér Mesterskab automatisk','Update Championship automatically'],['sendt','sent'],
     ['(fra kalenderen)','(from the calendar)'],

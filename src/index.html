@@ -4368,11 +4368,66 @@ function NotifScreen({state,dispatch}){
 }
 
 // ── LIVE TIMING ──────────────────────────────────────────────────
+// Live points standing (heats + prefinals + qualifying) published from the Start grid & points module.
+// Readable by everyone (also logged-out guests) via the public live_points table; updates live over realtime.
+function LivePointsPanel({evId,state}){
+  const [rows,setRows]=useState(null);
+  const [cls,setCls]=useState("");
+  const [err,setErr]=useState("");
+  useEffect(()=>{
+    if(!sb||evId==null){setRows([]);return;}
+    let alive=true;
+    const load=async()=>{
+      const {data,error}=await sb.from("live_points").select("class,data,updated_at").eq("event_id",String(evId));
+      if(!alive)return;
+      if(error){setErr(error.message);setRows([]);return;}
+      setErr("");setRows((data||[]).sort((a,b)=>String(a.class).localeCompare(String(b.class))));
+    };
+    load();
+    let ch=null;
+    try{ch=sb.channel("live_points_"+evId).on("postgres_changes",{event:"*",schema:"public",table:"live_points",filter:`event_id=eq.${evId}`},()=>load()).subscribe();}catch(e){}
+    const iv=setInterval(load,20000);
+    return()=>{alive=false;clearInterval(iv);try{ch&&sb.removeChannel(ch);}catch(e){}};
+  },[evId]);
+  if(rows===null)return <div style={{color:C.textMuted,fontSize:13,padding:12}}>…</div>;
+  if(!rows.length)return <Card style={{padding:16}}><div style={{color:C.textMuted,fontSize:13}}>{err?tr2(state,"Kunne ikke hente point: ","Could not load points: ")+err:tr2(state,"Der er endnu ikke publiceret point for dette løb.","No points have been published for this race yet.")}</div></Card>;
+  const cur=rows.find(r=>r.class===cls)||rows[0];
+  const d=cur.data||{};
+  const sess=d.sessions||[];
+  const th={padding:"8px 8px",color:C.textMuted,fontWeight:600,textAlign:"left",fontSize:10,letterSpacing:.5,whiteSpace:"nowrap"};
+  const td={padding:"8px 8px",fontSize:12,whiteSpace:"nowrap"};
+  const multi=(d.members||[]).length>1;
+  const stageTxt=d.stage==="pre"?tr2(state,"Efter heats og prefinaler","After heats and prefinals"):d.stage==="heat"?tr2(state,"Efter heats","After heats"):tr2(state,"Kvalifikation","Qualifying");
+  return <div>
+    {rows.length>1&&<select value={cur.class} onChange={e=>setCls(e.target.value)} style={{width:"100%",marginBottom:10,background:C.surface2,border:`1px solid ${C.border}`,borderRadius:8,padding:"10px 12px",color:C.text,fontSize:14,fontFamily:"inherit"}}>{rows.map(r=><option key={r.class} value={r.class}>{r.class}</option>)}</select>}
+    <div style={{color:C.textMuted,fontSize:11,marginBottom:8}}>{stageTxt} · {tr2(state,"opdateret","updated")} {new Date(d.updated||cur.updated_at).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"})}</div>
+    <Card style={{padding:0,overflow:"hidden"}}><div style={{overflowX:"auto"}}>
+      <table style={{width:"100%",borderCollapse:"collapse"}}>
+        <thead><tr style={{background:C.surface2}}>
+          <th style={th}>#</th><th style={th}>{tr2(state,"Nr.","No.")}</th><th style={th}>{tr2(state,"Navn","Name")}</th>{multi&&<th style={th}>{tr2(state,"Klasse","Class")}</th>}<th style={{...th,textAlign:"center"}}>{tr2(state,"Kval","Qual")}</th>
+          {sess.map((s,i)=><th key={i} style={{...th,textAlign:"center"}} title={s.label}>{s.short}</th>)}
+          {d.stage!=="qual"&&<th style={{...th,textAlign:"center"}}>Total</th>}
+        </tr></thead>
+        <tbody>{(d.rows||[]).map((r,i)=><tr key={r.no+"_"+i} style={{borderBottom:`1px solid ${C.border}`,background:r.tie?`${C.gold||"#FFD700"}14`:"transparent"}}>
+          <td style={{...td,fontWeight:900,fontSize:14,color:r.rank===1?(C.gold||"#FFD700"):C.textMuted}}>{r.rank}</td>
+          <td style={{...td,fontFamily:"monospace",color:C.textMuted}}>#{r.no}</td>
+          <td style={{...td,fontWeight:700,color:C.text,whiteSpace:"normal"}}>{r.name}</td>
+          {multi&&<td style={{...td,color:C.textMuted}}>{String(r.cls||"").replace(/^Rotax\s+/i,"")}</td>}
+          <td style={{...td,textAlign:"center",color:C.textMuted}}>{r.qualPos??"–"}{d.stage==="qual"&&r.qualTime?<span style={{marginLeft:6,fontFamily:"monospace"}}>{r.qualTime}</span>:null}</td>
+          {(r.cells||[]).map((c,k)=><td key={k} style={{...td,textAlign:"center",color:c.d?C.textMuted:C.text,textDecoration:c.d?"line-through":"none"}}>{c.n?"--":c.w?"·":<>{c.p}{c.st?<sup style={{color:C.textMuted}}> {c.st}</sup>:null}</>}</td>)}
+          {d.stage!=="qual"&&<td style={{...td,textAlign:"center",fontWeight:900,color:C.text}}>{r.total}</td>}
+        </tr>)}</tbody>
+      </table></div></Card>
+    {d.stage!=="qual"&&<div style={{color:C.textMuted,fontSize:11,marginTop:8}}>{tr2(state,"Gul = pointlighed, afgøres af","Yellow = tied on points, decided by")} {d.tiebreak==="placering i sidst kørte løb"?tr2(state,"placering i sidst kørte løb","position in the last run"):tr2(state,"kvalifikationsplacering","qualifying position")}. {tr2(state,"Overstreget = fratrukket.","Struck through = dropped.")}</div>}
+  </div>;
+}
+
 function LiveTimingScreen({state,dispatch}){
   const prefs=state.uiPrefs?.timingScreen||{};
   const sharedRace=state.uiPrefs?.selectedRace;
   const [selEv,setSelEv]=useState(sharedRace?Number(sharedRace):(prefs.evId?Number(prefs.evId):state.events[0]?.id));
   useEffect(()=>{dispatch({type:"SET_UI_PREF",key:"timingScreen",value:{evId:selEv}});dispatch({type:"SET_UI_PREF",key:"selectedRace",value:String(selEv)});},[selEv]);
+  const [ltTab,setLtTab]=useState("points");
   const [tick,setTick]=useState(0);
   useEffect(()=>{const i=setInterval(()=>setTick(t=>t+1),2000);return()=>clearInterval(i);},[]);
   const mockDrivers=[
@@ -4384,6 +4439,11 @@ function LiveTimingScreen({state,dispatch}){
   ];
   return <div style={{padding:16,paddingBottom:"calc(16px + max(64px, env(safe-area-inset-bottom)))",overflowY:"auto",height:"100%",boxSizing:"border-box"}}>
     <SH race={raceName(state,selEv)} title="Livetiming" sub="MyLaps Orbit 5 integration"/>
+    <div style={{display:"flex",gap:6,marginBottom:12}}>
+      {[["points",tr2(state,"Pointsammenlægning","Points standings")],["live","Live timing"]].map(([k,l])=><button key={k} onClick={()=>setLtTab(k)} style={{flex:1,padding:"9px 10px",borderRadius:8,border:`1px solid ${ltTab===k?C.red:C.border}`,background:ltTab===k?`${C.red}22`:C.surface,color:ltTab===k?C.text:C.textMuted,fontWeight:700,fontSize:13,cursor:"pointer",fontFamily:"inherit"}}>{l}</button>)}
+    </div>
+    {ltTab==="points"&&<LivePointsPanel evId={selEv} state={state}/>}
+    {ltTab==="live"&&<>
     <div style={{background:`${C.green}11`,border:`1px solid ${C.green}44`,borderRadius:8,padding:10,marginBottom:12,display:"flex",gap:8,alignItems:"center"}}>
       <div style={{width:8,height:8,borderRadius:"50%",background:C.green,animation:"pulse 1.5s infinite",flexShrink:0}}/>
       <span style={{color:C.green,fontSize:12,fontWeight:700}}>LIVE – Rotax Junior – Heat 2 – Omgang {10+tick}</span>
@@ -4404,6 +4464,7 @@ function LiveTimingScreen({state,dispatch}){
       </div>
     </Card>
     <div style={{background:`${C.orange}11`,border:`1px solid ${C.orange}44`,borderRadius:8,padding:10,marginTop:8,fontSize:11,color:C.orange}}>⚠️ Preview – kræver MyLaps Orbit 5 API-forbindelse i produktion.</div>
+    </>}
   </div>;
 }
 
