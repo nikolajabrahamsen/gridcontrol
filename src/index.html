@@ -4381,7 +4381,7 @@ function LivePointsPanel({evId,state}){
       const {data,error}=await sb.from("live_points").select("class,data,updated_at").eq("event_id",String(evId));
       if(!alive)return;
       if(error){setErr(error.message);setRows([]);return;}
-      setErr("");setRows((data||[]).sort((a,b)=>String(a.class).localeCompare(String(b.class))));
+      setErr("");setRows(data||[]);
     };
     load();
     let ch=null;
@@ -4391,7 +4391,10 @@ function LivePointsPanel({evId,state}){
   },[evId]);
   if(rows===null)return <div style={{color:C.textMuted,fontSize:13,padding:12}}>…</div>;
   if(!rows.length)return <Card style={{padding:16}}><div style={{color:C.textMuted,fontSize:13}}>{err?tr2(state,"Kunne ikke hente point: ","Could not load points: ")+err:tr2(state,"Der er endnu ikke publiceret point for dette løb.","No points have been published for this race yet.")}</div></Card>;
-  const cur=rows.find(r=>r.class===cls)||rows[0];
+  // Classes ordered by age (youngest first), same ordering as everywhere else in the app; a merged class uses its first member's age
+  const ageOf=r=>state?.classRules?.[r.class]?.min??state?.classRules?.[(r.data?.members||[])[0]]?.min??999;
+  const sorted=rows.slice().sort((a,b)=>ageOf(a)-ageOf(b)||String(a.class).localeCompare(String(b.class),"da"));
+  const cur=sorted.find(r=>r.class===cls)||sorted[0];
   const d=cur.data||{};
   const sess=d.sessions||[];
   const th={padding:"8px 8px",color:C.textMuted,fontWeight:600,textAlign:"left",fontSize:10,letterSpacing:.5,whiteSpace:"nowrap"};
@@ -4399,7 +4402,7 @@ function LivePointsPanel({evId,state}){
   const multi=(d.members||[]).length>1;
   const stageTxt=d.stage==="pre"?tr2(state,"Efter heats og prefinaler","After heats and prefinals"):d.stage==="heat"?tr2(state,"Efter heats","After heats"):tr2(state,"Kvalifikation","Qualifying");
   return <div>
-    {rows.length>1&&<select value={cur.class} onChange={e=>setCls(e.target.value)} style={{width:"100%",marginBottom:10,background:C.surface2,border:`1px solid ${C.border}`,borderRadius:8,padding:"10px 12px",color:C.text,fontSize:14,fontFamily:"inherit"}}>{rows.map(r=><option key={r.class} value={r.class}>{r.class}</option>)}</select>}
+    {rows.length>1&&<select value={cur.class} onChange={e=>setCls(e.target.value)} style={{width:"100%",marginBottom:10,background:C.surface2,border:`1px solid ${C.border}`,borderRadius:8,padding:"10px 12px",color:C.text,fontSize:14,fontFamily:"inherit"}}>{sorted.map(r=><option key={r.class} value={r.class}>{r.class}</option>)}</select>}
     <div style={{color:C.textMuted,fontSize:11,marginBottom:8}}>{stageTxt} · {tr2(state,"opdateret","updated")} {new Date(d.updated||cur.updated_at).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"})}</div>
     <Card style={{padding:0,overflow:"hidden"}}><div style={{overflowX:"auto"}}>
       <table style={{width:"100%",borderCollapse:"collapse"}}>
